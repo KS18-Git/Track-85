@@ -14,20 +14,24 @@ name: Build Android APK
 runs-on: ubuntu-24.04
 
 steps:
+  # 1. Pull your uploaded HTML and icon.png
   - name: Checkout repository
     uses: actions/checkout@v4
 
+  # 2. Install Node.js 22 (for Capacitor CLI)
   - name: Set up Node.js
     uses: actions/setup-node@v4
     with:
       node-version: '22'
 
+  # 3. Install Java JDK 21 (required by Capacitor 7 Android)
   - name: Set up Java JDK 21
     uses: actions/setup-java@v4
     with:
       distribution: 'temurin'
       java-version: '21'
 
+  # 4. Copy your HTML file into www/index.html
   - name: Prepare web app directory
     run: |
       mkdir -p www
@@ -44,6 +48,7 @@ steps:
         echo "Using $HTML_FILE as www/index.html"
       fi
 
+  # 5. Create Capacitor 7 Android wrapper with safe status/navigation bar spacing
   - name: Initialize Capacitor Android project
     run: |
       npm init -y > /dev/null
@@ -61,6 +66,7 @@ steps:
       npx cap add android
       npx cap sync android
 
+  # 6. Point Gradle to the Android SDK and ensure API 35 is installed
   - name: Configure Android SDK
     run: |
       ANDROID_SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -72,11 +78,12 @@ steps:
       SDKMANAGER="$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager"
       if [ -x "$SDKMANAGER" ]; then
         yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-        if [ ! -d "$ANDROID_SDK/platforms/android-35" ]; then
+        if [ ! -d "$ANDROID_SDK/platforms/android-35" ] \vert{}\vert{} [ ! -d "$ANDROID_SDK/build-tools/35.0.0" ]; then
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
         fi
       fi
 
+  # 7. Lock app orientation to Portrait
   - name: Lock orientation to Portrait
     run: |
       python3 - << 'PY'
@@ -94,10 +101,9 @@ steps:
           )
           manifest.write_text(text, encoding="utf-8")
           print("Locked MainActivity to portrait orientation.")
-      else:
-          print("screenOrientation already set.")
       PY
 
+  # 8. Resize icon.png into Android launcher icons and splash screens
   - name: Apply custom app icon and splash screen
     run: |
       python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
@@ -106,19 +112,15 @@ steps:
       from PIL import Image, ImageDraw
 
       valid_names = {"icon.png", "icon.jpg", "icon.jpeg", "icon.webp"}
-      icon_path = None
-      for p in sorted(Path(".").iterdir()):
-          if p.is_file() and p.name.lower() in valid_names:
-              icon_path = p
-              break
-
+      icon_path = next(
+          (p for p in sorted(Path(".").iterdir()) if p.is_file() and p.name.lower() in valid_names),
+          None,
+      )
       if not icon_path:
-          print("No icon file found. Keeping default Capacitor icon.")
+          print("No icon file found; keeping default Capacitor icon.")
           raise SystemExit(0)
 
-      print(f"Generating Android icons and splash screens from: {icon_path}")
       resample = Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS
-
       raw = Image.open(icon_path).convert("RGBA")
       w, h = raw.size
       side = min(w, h)
@@ -126,23 +128,19 @@ steps:
       top = (h - side) // 2
       cropped = raw.crop((left, top, left + side, top + side))
 
+      # Match adaptive icon background color to the corner pixels of icon.png
       corners = [
           cropped.getpixel((2, 2)),
           cropped.getpixel((side - 3, 2)),
           cropped.getpixel((2, side - 3)),
           cropped.getpixel((side - 3, side - 3)),
       ]
-      opaque_corners = [c[:3] for c in corners if c[3] >= 128]
-      if opaque_corners:
-          bg_rgb = tuple(sum(ch) // len(opaque_corners) for ch in zip(*opaque_corners))
-      else:
-          bg_rgb = (20, 20, 20)
+      opaque = [c[:3] for c in corners if c[3] >= 128]
+      bg_rgb = tuple(sum(ch) // len(opaque) for ch in zip(*opaque)) if opaque else (20, 20, 20)
       bg_hex = "#{:02x}{:02x}{:02x}".format(*bg_rgb)
-      print(f"Detected icon background color: {bg_hex}")
 
       base = Image.new("RGBA", (side, side), bg_rgb + (255,))
       base.alpha_composite(cropped)
-
       res_dir = Path("android/app/src/main/res")
 
       for pattern in [
@@ -152,7 +150,6 @@ steps:
       ]:
           for old_file in res_dir.glob(pattern):
               old_file.unlink()
-              print(f"Removed default asset: {old_file}")
 
       values_dir = res_dir / "values"
       values_dir.mkdir(parents=True, exist_ok=True)
@@ -218,6 +215,7 @@ steps:
       print("All Android icons and splash screens generated successfully.")
       PY
 
+  # 9. Compile the debug APK with Gradle
   - name: Build APK with Gradle
     run: |
       cd android
@@ -225,6 +223,7 @@ steps:
       ./gradlew assembleDebug --no-daemon
       cp app/build/outputs/apk/debug/app-debug.apk ../Track-85.apk
 
+  # 10. Save Track-85.apk as a downloadable artifact
   - name: Upload Track-85.apk
     uses: actions/upload-artifact@v4
     with:
