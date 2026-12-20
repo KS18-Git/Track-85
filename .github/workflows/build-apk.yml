@@ -1,223 +1,246 @@
-GitHub Actions workflow to package Track 85 HTML + icon.png into an Android APK
-
+# GitHub Actions workflow to package the Track 85 HTML app and icon.png into an Android APK
 name: Build Track 85 APK
 
+# Automatically build on push to main/master, and allow manual runs from the Actions tab
 on:
-push:
-branches:
-- main
-- master
-workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
 
+# Minimum read-only permission needed to check out the repository files
 permissions:
-contents: read
+  contents: read
 
 jobs:
-build:
-name: Build Android APK
-runs-on: ubuntu-24.04
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-24.04
 
-steps:
-  # 1. Download your uploaded HTML file and icon.png into the build runner
-  - name: Checkout repository
-    uses: actions/checkout@v4
+    steps:
+      # 1. Download your uploaded HTML file and icon.png into the cloud build machine
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  # 2. Install Node.js 22 (required by Capacitor CLI)
-  - name: Set up Node.js
-    uses: actions/setup-node@v4
-    with:
-      node-version: '22'
+      # 2. Install Node.js 22 (required by Capacitor 7 CLI)
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
-  # 3. Install Java JDK 21 (required by Capacitor 7 Android Gradle build)
-  - name: Set up Java JDK 21
-    uses: actions/setup-java@v4
-    with:
-      distribution: 'temurin'
-      java-version: '21'
+      # 3. Install Java JDK 21 (required by Capacitor 7 Android Gradle build)
+      - name: Set up Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
 
-  # 4. Copy your HTML file (index.html or any root .html) into www/index.html
-  - name: Prepare web app directory
-    run: |
-      mkdir -p www
-      if [ -f "index.html" ]; then
-        cp "index.html" "www/index.html"
-      else
-        HTML_FILE="$(find . -maxdepth 1 -type f -iname "*.html" | head -n 1)"
-        if [ -z "$HTML_FILE" ]; then
-          echo "ERROR: No .html file found in repository root."
-          exit 1
-        fi
-        cp "$HTML_FILE" "www/index.html"
-      fi
+      # 4. Copy index.html (or the first .html file in the repo root) into www/index.html
+      - name: Prepare web app directory
+        run: |
+          mkdir -p www
+          if [ -f "index.html" ]; then
+            cp "index.html" "www/index.html"
+          else
+            HTML_FILE="$(find . -maxdepth 1 -type f -iname "*.html" | head -n 1)"
+            if [ -z "$HTML_FILE" ]; then
+              echo "ERROR: No .html file found in repository root."
+              exit 1
+            fi
+            echo "Using HTML file: $HTML_FILE"
+            cp "$HTML_FILE" "www/index.html"
+          fi
 
-  # 5. Generate Capacitor 7 Android project with safe status/nav bar spacing
-  - name: Initialize Capacitor Android project
-    run: |
-      npm init -y > /dev/null
-      npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-      cat << 'JSON' > capacitor.config.json
-      {
-        "appId": "com.iiitk.track85",
-        "appName": "Track 85",
-        "webDir": "www",
-        "android": {
-          "adjustMarginsForEdgeToEdge": "force"
-        }
-      }
-      JSON
-      npx cap add android
-      npx cap sync android
+      # 5. Create Capacitor 7 Android project with safe status/navigation bar margins
+      - name: Initialize Capacitor Android project
+        run: |
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          cat << 'JSON' > capacitor.config.json
+          {
+            "appId": "com.iiitk.track85",
+            "appName": "Track 85",
+            "webDir": "www",
+            "android": {
+              "adjustMarginsForEdgeToEdge": "force"
+            }
+          }
+          JSON
+          npx cap add android
+          npx cap sync android
 
-  # 6. Configure Android SDK path and ensure API 35 is available
-  - name: Configure Android SDK
-    run: |
-      ANDROID_SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-      if [ -z "$ANDROID_SDK" ]; then
-        echo "ERROR: Android SDK path not found."
-        exit 1
-      fi
-      echo "sdk.dir=$ANDROID_SDK" > android/local.properties
-      SDKMANAGER="$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager"
-      if [ -x "$SDKMANAGER" ]; then
-        yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-        if [ ! -d "$ANDROID_SDK/platforms/android-35" ] \vert{}\vert{} [ ! -d "$ANDROID_SDK/build-tools/35.0.0" ]; then
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
-        fi
-      fi
+      # 6. Configure local.properties and ensure Android API 35 SDK & build-tools are installed
+      - name: Configure Android SDK
+        run: |
+          ANDROID_SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -z "$ANDROID_SDK" ]; then
+            echo "ERROR: Android SDK path not found."
+            exit 1
+          fi
+          echo "sdk.dir=$ANDROID_SDK" > android/local.properties
+          SDKMANAGER="$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            set +e
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1
+            set -e
+            NEED_SDK=0
+            if [ ! -d "$ANDROID_SDK/platforms/android-35" ]; then
+              NEED_SDK=1
+            fi
+            if [ ! -d "$ANDROID_SDK/build-tools/35.0.0" ]; then
+              NEED_SDK=1
+            fi
+            if [ "$NEED_SDK" -eq 1 ]; then
+              "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+            fi
+          fi
 
-  # 7. Lock MainActivity orientation to Portrait
-  - name: Lock orientation to Portrait
-    run: |
-      python3 - << 'PY'
-      import re
-      from pathlib import Path
-      manifest = Path("android/app/src/main/AndroidManifest.xml")
-      text = manifest.read_text(encoding="utf-8")
-      if "android:screenOrientation" not in text:
-          text = re.sub(
-              r"(<activity\b)",
-              r'\1\n            android:screenOrientation="portrait"',
-              text,
-              count=1,
+      # 7. Lock the main activity orientation to Portrait mode
+      - name: Lock orientation to Portrait
+        run: |
+          python3 - << 'PY'
+          import re
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          if "android:screenOrientation" not in text:
+              text = re.sub(
+                  r"(<activity\b)",
+                  r'\1\n            android:screenOrientation="portrait"',
+                  text,
+                  count=1,
+              )
+              manifest.write_text(text, encoding="utf-8")
+          PY
+
+      # 8. Generate Android adaptive icons, legacy icons, and splash screens from icon.png
+      - name: Apply custom app icon and splash screen
+        run: |
+          if ! python3 -c "import PIL" 2>/dev/null; then
+            python3 -m pip install --quiet --break-system-packages pillow
+          fi
+          python3 - << 'PY'
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+
+          # Find icon.png (or jpg/jpeg/webp) in repository root
+          valid_names = {"icon.png", "icon.jpg", "icon.jpeg", "icon.webp"}
+          icon_path = next(
+              (p for p in sorted(Path(".").iterdir()) if p.is_file() and p.name.lower() in valid_names),
+              None,
           )
-          manifest.write_text(text, encoding="utf-8")
-      PY
+          if not icon_path:
+              print("No icon file found; keeping default Capacitor icon.")
+              raise SystemExit(0)
 
-  # 8. Generate Android adaptive icons and splash screens from icon.png
-  - name: Apply custom app icon and splash screen
-    run: |
-      python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
-      python3 - << 'PY'
-      from pathlib import Path
-      from PIL import Image, ImageDraw
+          # Center-crop icon to a clean square
+          resample = Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS
+          raw = Image.open(icon_path).convert("RGBA")
+          w, h = raw.size
+          side = min(w, h)
+          cropped = raw.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
 
-      valid_names = {"icon.png", "icon.jpg", "icon.jpeg", "icon.webp"}
-      icon_path = next(
-          (p for p in sorted(Path(".").iterdir()) if p.is_file() and p.name.lower() in valid_names),
-          None,
-      )
-      if not icon_path:
-          print("No icon file found; keeping default Capacitor icon.")
-          raise SystemExit(0)
+          # Detect background color from the four corners for seamless adaptive icon & splash matching
+          corners = [
+              cropped.getpixel((2, 2)),
+              cropped.getpixel((side - 3, 2)),
+              cropped.getpixel((2, side - 3)),
+              cropped.getpixel((side - 3, side - 3)),
+          ]
+          opaque = [c[:3] for c in corners if c[3] >= 128]
+          bg_rgb = tuple(sum(ch) // len(opaque) for ch in zip(*opaque)) if opaque else (20, 20, 20)
+          bg_hex = "#{:02x}{:02x}{:02x}".format(*bg_rgb)
 
-      resample = Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS
-      raw = Image.open(icon_path).convert("RGBA")
-      w, h = raw.size
-      side = min(w, h)
-      cropped = raw.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
+          # Flatten icon over the matched solid background
+          base = Image.new("RGBA", (side, side), bg_rgb + (255,))
+          base.alpha_composite(cropped)
+          res_dir = Path("android/app/src/main/res")
 
-      corners = [
-          cropped.getpixel((2, 2)),
-          cropped.getpixel((side - 3, 2)),
-          cropped.getpixel((2, side - 3)),
-          cropped.getpixel((side - 3, side - 3)),
-      ]
-      opaque = [c[:3] for c in corners if c[3] >= 128]
-      bg_rgb = tuple(sum(ch) // len(opaque) for ch in zip(*opaque)) if opaque else (20, 20, 20)
-      bg_hex = "#{:02x}{:02x}{:02x}".format(*bg_rgb)
+          # Remove default Capacitor vector/webp launcher icons to avoid duplicate resource conflicts
+          for pattern in [
+              "drawable*/ic_launcher_foreground.xml",
+              "drawable*/ic_launcher_background.xml",
+              "mipmap-*/ic_launcher*.webp",
+          ]:
+              for old_file in res_dir.glob(pattern):
+                  old_file.unlink()
 
-      base = Image.new("RGBA", (side, side), bg_rgb + (255,))
-      base.alpha_composite(cropped)
-      res_dir = Path("android/app/src/main/res")
+          # Write matching adaptive icon background color resource
+          values_dir = res_dir / "values"
+          values_dir.mkdir(parents=True, exist_ok=True)
+          (values_dir / "ic_launcher_background.xml").write_text(
+              f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">{bg_hex}</color>\n</resources>\n',
+              encoding="utf-8",
+          )
 
-      for pattern in [
-          "drawable*/ic_launcher_foreground.xml",
-          "drawable*/ic_launcher_background.xml",
-          "mipmap-*/ic_launcher*.webp",
-      ]:
-          for old_file in res_dir.glob(pattern):
-              old_file.unlink()
+          # Configure Android 8+ adaptive icon XML definitions
+          anydpi_dir = res_dir / "mipmap-anydpi-v26"
+          anydpi_dir.mkdir(parents=True, exist_ok=True)
+          adaptive_xml = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <background android:drawable="@color/ic_launcher_background"/>\n'
+              '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+              '</adaptive-icon>\n'
+          )
+          (anydpi_dir / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
+          (anydpi_dir / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
 
-      values_dir = res_dir / "values"
-      values_dir.mkdir(parents=True, exist_ok=True)
-      (values_dir / "ic_launcher_background.xml").write_text(
-          f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">{bg_hex}</color>\n</resources>\n',
-          encoding="utf-8",
-      )
+          # Generate legacy, round, and adaptive foreground PNGs across all density buckets
+          densities = {
+              "mipmap-mdpi": (48, 108),
+              "mipmap-hdpi": (72, 162),
+              "mipmap-xhdpi": (96, 216),
+              "mipmap-xxhdpi": (144, 324),
+              "mipmap-xxxhdpi": (192, 432),
+          }
 
-      anydpi_dir = res_dir / "mipmap-anydpi-v26"
-      anydpi_dir.mkdir(parents=True, exist_ok=True)
-      adaptive_xml = (
-          '<?xml version="1.0" encoding="utf-8"?>\n'
-          '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-          '    <background android:drawable="@color/ic_launcher_background"/>\n'
-          '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
-          '</adaptive-icon>\n'
-      )
-      (anydpi_dir / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
-      (anydpi_dir / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
+          for folder, (legacy_px, fg_px) in densities.items():
+              out_dir = res_dir / folder
+              out_dir.mkdir(parents=True, exist_ok=True)
 
-      densities = {
-          "mipmap-mdpi": (48, 108),
-          "mipmap-hdpi": (72, 162),
-          "mipmap-xhdpi": (96, 216),
-          "mipmap-xxhdpi": (144, 324),
-          "mipmap-xxxhdpi": (192, 432),
-      }
+              legacy_img = base.resize((legacy_px, legacy_px), resample)
+              legacy_img.save(out_dir / "ic_launcher.png", "PNG")
 
-      for folder, (legacy_px, fg_px) in densities.items():
-          out_dir = res_dir / folder
-          out_dir.mkdir(parents=True, exist_ok=True)
+              mask_size = legacy_px * 4
+              mask = Image.new("L", (mask_size, mask_size), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, mask_size - 1, mask_size - 1), fill=255)
+              mask = mask.resize((legacy_px, legacy_px), resample)
+              round_img = Image.new("RGBA", (legacy_px, legacy_px), (0, 0, 0, 0))
+              round_img.paste(legacy_img, (0, 0), mask)
+              round_img.save(out_dir / "ic_launcher_round.png", "PNG")
 
-          legacy_img = base.resize((legacy_px, legacy_px), resample)
-          legacy_img.save(out_dir / "ic_launcher.png", "PNG")
+              fg_canvas = Image.new("RGBA", (fg_px, fg_px), bg_rgb + (255,))
+              inner_px = int(round(fg_px * 0.72))
+              inner_img = base.resize((inner_px, inner_px), resample)
+              fg_canvas.paste(inner_img, ((fg_px - inner_px) // 2, (fg_px - inner_px) // 2))
+              fg_canvas.save(out_dir / "ic_launcher_foreground.png", "PNG")
 
-          mask_size = legacy_px * 4
-          mask = Image.new("L", (mask_size, mask_size), 0)
-          ImageDraw.Draw(mask).ellipse((0, 0, mask_size - 1, mask_size - 1), fill=255)
-          mask = mask.resize((legacy_px, legacy_px), resample)
-          round_img = Image.new("RGBA", (legacy_px, legacy_px), (0, 0, 0, 0))
-          round_img.paste(legacy_img, (0, 0), mask)
-          round_img.save(out_dir / "ic_launcher_round.png", "PNG")
+          # Generate matching dark/rocket splash screens
+          for splash_path in res_dir.glob("drawable*/splash.png"):
+              with Image.open(splash_path) as existing:
+                  sw, sh = existing.size
+              splash = Image.new("RGBA", (sw, sh), bg_rgb + (255,))
+              logo_px = max(64, int(round(min(sw, sh) * 0.45)))
+              logo = base.resize((logo_px, logo_px), resample)
+              splash.paste(logo, ((sw - logo_px) // 2, (sh - logo_px) // 2))
+              splash.save(splash_path, "PNG")
+          PY
 
-          fg_canvas = Image.new("RGBA", (fg_px, fg_px), bg_rgb + (255,))
-          inner_px = int(round(fg_px * 0.72))
-          inner_img = base.resize((inner_px, inner_px), resample)
-          fg_canvas.paste(inner_img, ((fg_px - inner_px) // 2, (fg_px - inner_px) // 2))
-          fg_canvas.save(out_dir / "ic_launcher_foreground.png", "PNG")
+      # 9. Compile the debug APK using Gradle
+      - name: Build APK with Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Track-85.apk
 
-      for splash_path in res_dir.glob("drawable*/splash.png"):
-          with Image.open(splash_path) as existing:
-              sw, sh = existing.size
-          splash = Image.new("RGBA", (sw, sh), bg_rgb + (255,))
-          logo_px = max(64, int(round(min(sw, sh) * 0.45)))
-          logo = base.resize((logo_px, logo_px), resample)
-          splash.paste(logo, ((sw - logo_px) // 2, (sh - logo_px) // 2))
-          splash.save(splash_path, "PNG")
-      PY
-
-  # 9. Compile the debug APK with Gradle
-  - name: Build APK with Gradle
-    run: |
-      cd android
-      chmod +x gradlew
-      ./gradlew assembleDebug --no-daemon
-      cp app/build/outputs/apk/debug/app-debug.apk ../Track-85.apk
-
-  # 10. Upload Track-85.apk as a downloadable workflow artifact
-  - name: Upload Track-85.apk
-    uses: actions/upload-artifact@v4
-    with:
-      name: Track-85-APK
-      path: Track-85.apk
-      retention-days: 30
+      # 10. Upload the compiled APK so you can download it directly from the Actions tab
+      - name: Upload Track-85.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Track-85-APK
+          path: Track-85.apk
+          retention-days: 30
