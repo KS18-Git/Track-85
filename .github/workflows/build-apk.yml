@@ -1,8 +1,12 @@
+GitHub Actions workflow to package Track 85 HTML + icon.png into an Android APK
+
 name: Build Track 85 APK
 
 on:
 push:
-branches: [main, master]
+branches:
+- main
+- master
 workflow_dispatch:
 
 permissions:
@@ -14,30 +18,29 @@ name: Build Android APK
 runs-on: ubuntu-24.04
 
 steps:
-  # 1. Pull your uploaded HTML and icon.png
+  # 1. Download your uploaded HTML file and icon.png into the build runner
   - name: Checkout repository
     uses: actions/checkout@v4
 
-  # 2. Install Node.js 22 (for Capacitor CLI)
+  # 2. Install Node.js 22 (required by Capacitor CLI)
   - name: Set up Node.js
     uses: actions/setup-node@v4
     with:
       node-version: '22'
 
-  # 3. Install Java JDK 21 (required by Capacitor 7 Android)
+  # 3. Install Java JDK 21 (required by Capacitor 7 Android Gradle build)
   - name: Set up Java JDK 21
     uses: actions/setup-java@v4
     with:
       distribution: 'temurin'
       java-version: '21'
 
-  # 4. Copy your HTML file into www/index.html
+  # 4. Copy your HTML file (index.html or any root .html) into www/index.html
   - name: Prepare web app directory
     run: |
       mkdir -p www
       if [ -f "index.html" ]; then
         cp "index.html" "www/index.html"
-        echo "Using index.html"
       else
         HTML_FILE="$(find . -maxdepth 1 -type f -iname "*.html" | head -n 1)"
         if [ -z "$HTML_FILE" ]; then
@@ -45,10 +48,9 @@ steps:
           exit 1
         fi
         cp "$HTML_FILE" "www/index.html"
-        echo "Using $HTML_FILE as www/index.html"
       fi
 
-  # 5. Create Capacitor 7 Android wrapper with safe status/navigation bar spacing
+  # 5. Generate Capacitor 7 Android project with safe status/nav bar spacing
   - name: Initialize Capacitor Android project
     run: |
       npm init -y > /dev/null
@@ -66,12 +68,12 @@ steps:
       npx cap add android
       npx cap sync android
 
-  # 6. Point Gradle to the Android SDK and ensure API 35 is installed
+  # 6. Configure Android SDK path and ensure API 35 is available
   - name: Configure Android SDK
     run: |
       ANDROID_SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
       if [ -z "$ANDROID_SDK" ]; then
-        echo "ERROR: Android SDK path not found on runner."
+        echo "ERROR: Android SDK path not found."
         exit 1
       fi
       echo "sdk.dir=$ANDROID_SDK" > android/local.properties
@@ -83,13 +85,12 @@ steps:
         fi
       fi
 
-  # 7. Lock app orientation to Portrait
+  # 7. Lock MainActivity orientation to Portrait
   - name: Lock orientation to Portrait
     run: |
       python3 - << 'PY'
       import re
       from pathlib import Path
-
       manifest = Path("android/app/src/main/AndroidManifest.xml")
       text = manifest.read_text(encoding="utf-8")
       if "android:screenOrientation" not in text:
@@ -100,10 +101,9 @@ steps:
               count=1,
           )
           manifest.write_text(text, encoding="utf-8")
-          print("Locked MainActivity to portrait orientation.")
       PY
 
-  # 8. Resize icon.png into Android launcher icons and splash screens
+  # 8. Generate Android adaptive icons and splash screens from icon.png
   - name: Apply custom app icon and splash screen
     run: |
       python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
@@ -124,11 +124,8 @@ steps:
       raw = Image.open(icon_path).convert("RGBA")
       w, h = raw.size
       side = min(w, h)
-      left = (w - side) // 2
-      top = (h - side) // 2
-      cropped = raw.crop((left, top, left + side, top + side))
+      cropped = raw.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
 
-      # Match adaptive icon background color to the corner pixels of icon.png
       corners = [
           cropped.getpixel((2, 2)),
           cropped.getpixel((side - 3, 2)),
@@ -154,10 +151,7 @@ steps:
       values_dir = res_dir / "values"
       values_dir.mkdir(parents=True, exist_ok=True)
       (values_dir / "ic_launcher_background.xml").write_text(
-          f'<?xml version="1.0" encoding="utf-8"?>\n'
-          f'<resources>\n'
-          f'    <color name="ic_launcher_background">{bg_hex}</color>\n'
-          f'</resources>\n',
+          f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">{bg_hex}</color>\n</resources>\n',
           encoding="utf-8",
       )
 
@@ -199,8 +193,7 @@ steps:
           fg_canvas = Image.new("RGBA", (fg_px, fg_px), bg_rgb + (255,))
           inner_px = int(round(fg_px * 0.72))
           inner_img = base.resize((inner_px, inner_px), resample)
-          offset = (fg_px - inner_px) // 2
-          fg_canvas.paste(inner_img, (offset, offset))
+          fg_canvas.paste(inner_img, ((fg_px - inner_px) // 2, (fg_px - inner_px) // 2))
           fg_canvas.save(out_dir / "ic_launcher_foreground.png", "PNG")
 
       for splash_path in res_dir.glob("drawable*/splash.png"):
@@ -211,8 +204,6 @@ steps:
           logo = base.resize((logo_px, logo_px), resample)
           splash.paste(logo, ((sw - logo_px) // 2, (sh - logo_px) // 2))
           splash.save(splash_path, "PNG")
-
-      print("All Android icons and splash screens generated successfully.")
       PY
 
   # 9. Compile the debug APK with Gradle
@@ -223,7 +214,7 @@ steps:
       ./gradlew assembleDebug --no-daemon
       cp app/build/outputs/apk/debug/app-debug.apk ../Track-85.apk
 
-  # 10. Save Track-85.apk as a downloadable artifact
+  # 10. Upload Track-85.apk as a downloadable workflow artifact
   - name: Upload Track-85.apk
     uses: actions/upload-artifact@v4
     with:
