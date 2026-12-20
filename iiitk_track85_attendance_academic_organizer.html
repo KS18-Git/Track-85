@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>IIITK Track85 • Attendance & Organizer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Smooth scrolling and native-app feel */
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    /* Hide scrollbars for horizontal pill rows */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Subtle fade-in animation for tab switches and modals */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex justify-center">
+
+  <!-- Main Mobile App Shell -->
+  <div id="app" class="w-full max-w-md bg-slate-50 min-h-screen flex flex-col relative shadow-2xl shadow-slate-300/60 overflow-x-hidden">
+
+    <!-- Top App Bar -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200 font-extrabold text-sm tracking-tight">
+          85%
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-slate-900 leading-tight">IIITK Track85</h1>
+          <p id="header-subtitle" class="text-[11px] font-medium text-slate-500 leading-tight">IIIT Kancheepuram • Attendance</p>
+        </div>
+      </div>
+      <button id="btn-open-settings" aria-label="Settings & Backup" class="p-2.5 rounded-full text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Main Scrollable Content Area -->
+    <main id="main-content" class="flex-1 px-4 pt-4 pb-28 overflow-y-auto">
+      <!-- Dynamic tab content rendered here -->
+    </main>
+
+    <!-- Bottom Navigation Bar (Material-3 Style, 4 Tabs) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-2 flex items-center justify-around">
+      <button data-tab="today" class="nav-btn flex flex-col items-center justify-center w-1/4 py-1 rounded-2xl transition">
+        <div class="nav-pill px-4 py-1 rounded-full mb-0.5 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <span class="text-[11px] font-semibold">Today</span>
+      </button>
+
+      <button data-tab="timetable" class="nav-btn flex flex-col items-center justify-center w-1/4 py-1 rounded-2xl transition">
+        <div class="nav-pill px-4 py-1 rounded-full mb-0.5 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <span class="text-[11px] font-semibold">Timetable</span>
+      </button>
+
+      <button data-tab="organizer" class="nav-btn flex flex-col items-center justify-center w-1/4 py-1 rounded-2xl transition">
+        <div class="nav-pill px-4 py-1 rounded-full mb-0.5 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+        </div>
+        <span class="text-[11px] font-semibold">Organizer</span>
+      </button>
+
+      <button data-tab="resources" class="nav-btn flex flex-col items-center justify-center w-1/4 py-1 rounded-2xl transition">
+        <div class="nav-pill px-4 py-1 rounded-full mb-0.5 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <span class="text-[11px] font-semibold">Resources</span>
+      </button>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <span id="toast-msg">Saved</span>
+    </div>
+
+    <!-- Reusable Modal Container -->
+    <div id="modal-overlay" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div id="modal-box" class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden animate-slide-up">
+        <!-- Modal content injected dynamically -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /*************************************************************************
+     * IIITK Track85 - Complete Offline Student Attendance & Organizer App
+     * -----------------------------------------------------------------------
+     * Architecture:
+     * - Single-file state store backed by localStorage (`iiitk_track85_v1`)
+     * - 85% threshold calculator with mathematically exact formulas
+     * - Weekly repeating timetable + One-Day vs. Entire Semester Move/Edit
+     * - Organizer (Deadlines, Submissions, Meetings, Exams, Personal)
+     * - Subject Resources (Links, Notes, Slides, Books, Labs) + Subject Editing
+     *************************************************************************/
+
+    const STORAGE_KEY = 'iiitk_track85_v1';
+    const TARGET_PERCENT = 85;
+    const DAYS = [
+      { id: 1, short: 'Mon', full: 'Monday' },
+      { id: 2, short: 'Tue', full: 'Tuesday' },
+      { id: 3, short: 'Wed', full: 'Wednesday' },
+      { id: 4, short: 'Thu', full: 'Thursday' },
+      { id: 5, short: 'Fri', full: 'Friday' },
+      { id: 6, short: 'Sat', full: 'Saturday' },
+    ];
+    const COLOR_PALETTE = [
+      { name: 'Indigo', hex: '#4f46e5' },
+      { name: 'Emerald', hex: '#10b981' },
+      { name: 'Amber', hex: '#f59e0b' },
+      { name: 'Rose', hex: '#f43f5e' },
+      { name: 'Sky', hex: '#0ea5e9' },
+      { name: 'Violet', hex: '#8b5cf6' },
+      { name: 'Teal', hex: '#14b8a6' },
+      { name: 'Orange', hex: '#f97316' },
+    ];
+    const TASK_CATEGORIES = ['Deadline', 'Submission', 'Meeting', 'Exam', 'Personal'];
+    const RESOURCE_CATEGORIES = ['Slides', 'Notes', 'Book', 'Lab Manual', 'Link', 'Past Papers'];
+
+    // ---------- Utility Helpers ----------
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDateISO(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateISO(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(iso, delta) {
+      const dt = parseDateISO(iso);
+      dt.setDate(dt.getDate() + delta);
+      return formatDateISO(dt);
+    }
+
+    function formatFriendlyDate(iso) {
+      const dt = parseDateISO(iso);
+      const todayISO = formatDateISO(new Date());
+      const dayName = dt.toLocaleDateString('en-IN', { weekday: 'short' });
+      const dateStr = dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      if (iso === todayISO) return `Today, ${dateStr}`;
+      if (iso === addDays(todayISO, -1)) return `Yesterday, ${dateStr}`;
+      if (iso === addDays(todayISO, 1)) return `Tomorrow, ${dateStr}`;
+      return `${dayName}, ${dateStr}`;
+    }
+
+    function getNextDateForWeekday(weekdayId) {
+      const today = new Date();
+      const currentDay = today.getDay();
+      let diff = weekdayId - currentDay;
+      if (diff < 0) diff += 7;
+      const target = new Date(today.getFullYear(), today.getMonth(), today.getDate() + diff);
+      return formatDateISO(target);
+    }
+
+    function formatTime12h(time24) {
+      if (!time24) return '';
+      const [hStr, mStr] = time24.split(':');
+      let h = Number(hStr);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${h}:${mStr} ${ampm}`;
+    }
+
+    // ---------- Sample Seed Data ----------
+    function createSampleData() {
+      const todayISO = formatDateISO(new Date());
+      const sub1 = { id: 'sub_dsa', name: 'Data Structures & Algorithms', code: 'CS201', color: '#4f46e5', initAttended: 14, initTotal: 16 };
+      const sub2 = { id: 'sub_os', name: 'Operating Systems', code: 'CS204', color: '#10b981', initAttended: 11, initTotal: 12 };
+      const sub3 = { id: 'sub_dbms', name: 'Database Management Systems', code: 'CS206', color: '#f59e0b', initAttended: 9, initTotal: 12 };
+      const sub4 = { id: 'sub_math', name: 'Probability & Statistics', code: 'MA202', color: '#0ea5e9', initAttended: 13, initTotal: 14 };
+
+      const subjects = [sub1, sub2, sub3, sub4];
+
+      const timetable = [
+        { id: 'tt_1', subjectId: sub1.id, day: 1, startTime: '09:00', endTime: '10:00', room: 'H05' },
+        { id: 'tt_2', subjectId: sub2.id, day: 1, startTime: '10:15', endTime: '11:15', room: 'H12' },
+        { id: 'tt_3', subjectId: sub3.id, day: 1, startTime: '14:00', endTime: '16:00', room: 'CS-Lab 1' },
+        { id: 'tt_4', subjectId: sub4.id, day: 2, startTime: '09:00', endTime: '10:00', room: 'H03' },
+        { id: 'tt_5', subjectId: sub1.id, day: 2, startTime: '11:30', endTime: '12:30', room: 'H05' },
+        { id: 'tt_6', subjectId: sub2.id, day: 3, startTime: '09:00', endTime: '10:00', room: 'H12' },
+        { id: 'tt_7', subjectId: sub3.id, day: 3, startTime: '10:15', endTime: '11:15', room: 'H08' },
+        { id: 'tt_8', subjectId: sub4.id, day: 4, startTime: '10:15', endTime: '11:15', room: 'H03' },
+        { id: 'tt_9', subjectId: sub1.id, day: 4, startTime: '14:00', endTime: '16:00', room: 'CS-Lab 2' },
+        { id: 'tt_10', subjectId: sub2.id, day: 5, startTime: '09:00', endTime: '10:00', room: 'H12' },
+        { id: 'tt_11', subjectId: sub3.id, day: 5, startTime: '11:30', endTime: '12:30', room: 'H08' },
+      ];
+
+      // Attendance logs keyed by `${dateISO}__${slotId}`
+      const attendance = {};
+
+      // Single-day schedule overrides (e.g., moving/editing a class for one date only)
+      const overrides = [];
+
+      const tasks = [
+        {
+          id: 'tsk_1',
+          title: 'DBMS ER-Diagram & Normalization Assignment',
+          category: 'Submission',
+          dueDate: addDays(todayISO, 2),
+          dueTime: '23:59',
+          subjectId: sub3.id,
+          notes: 'Upload PDF on Moodle before midnight.',
+          completed: false,
+        },
+        {
+          id: 'tsk_2',
+          title: 'DSA Mini-Project Team Sync',
+          category: 'Meeting',
+          dueDate: addDays(todayISO, 1),
+          dueTime: '18:00',
+          subjectId: sub1.id,
+          notes: 'Meet near Academic Block cafeteria to finalize graph module.',
+          completed: false,
+        },
+        {
+          id: 'tsk_3',
+          title: 'OS Quiz 2 — CPU Scheduling & Deadlocks',
+          category: 'Exam',
+          dueDate: addDays(todayISO, 5),
+          dueTime: '10:15',
+          subjectId: sub2.id,
+          notes: 'Covers Chapters 5–7 from Silberschatz.',
+          completed: false,
+        },
+      ];
+
+      const resources = [
+        {
+          id: 'res_1',
+          subjectId: sub1.id,
+          category: 'Book',
+          title: 'CLRS Introduction to Algorithms (Notes & Cheat Sheet)',
+          url: 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/',
+          notes: 'Great reference for Dynamic Programming and Graph algorithms.',
+        },
+        {
+          id: 'res_2',
+          subjectId: sub2.id,
+          category: 'Slides',
+          title: 'OSTEP — Operating Systems: Three Easy Pieces',
+          url: 'https://pages.cs.wisc.edu/~remzi/OSTEP/',
+          notes: 'Free online chapters on virtualization, concurrency, and persistence.',
+        },
+        {
+          id: 'res_3',
+          subjectId: sub3.id,
+          category: 'Lab Manual',
+          title: 'PostgreSQL Practice Queries & Indexing Guide',
+          url: 'https://www.postgresql.org/docs/',
+          notes: 'Use for weekly DBMS lab evaluations.',
+        },
+      ];
+
+      return { subjects, timetable, attendance, overrides, tasks, resources };
+    }
+
+    // ---------- Application State ----------
+    const state = {
+      activeTab: 'today',
+      selectedDate: formatDateISO(new Date()),
+      selectedTimetableDay: new Date().getDay() === 0 ? 1 : new Date().getDay(),
+      taskFilter: 'all',
+      resourceSubjectFilter: 'all',
+      resourceSearch: '',
+      data: null,
+    };
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      } catch (e) {
+        console.error('Failed to save localStorage:', e);
+        showToast('Storage error — could not save');
+      }
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.subjects)) {
+            if (!Array.isArray(parsed.overrides)) parsed.overrides = [];
+            if (!Array.isArray(parsed.timetable)) parsed.timetable = [];
+            if (!Array.isArray(parsed.tasks)) parsed.tasks = [];
+            if (!Array.isArray(parsed.resources)) parsed.resources = [];
+            if (!parsed.attendance || typeof parsed.attendance !== 'object') parsed.attendance = {};
+            state.data = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load localStorage:', e);
+      }
+      state.data = createSampleData();
+      saveData();
+    }
+
+    // ---------- Attendance Calculation Engine (85% Rule) ----------
+    function computeAttendanceStats(attended, total) {
+      if (total <= 0) {
+        return {
+          attended: 0,
+          total: 0,
+          percent: 100,
+          isEmpty: true,
+          isSafe: true,
+          message: 'No classes recorded yet',
+        };
+      }
+      const percent = (attended / total) * 100;
+      const isSafe = percent >= TARGET_PERCENT;
+      const targetRatio = TARGET_PERCENT / 100; // 0.85
+
+      let message = '';
+      if (isSafe) {
+        // Max classes you can miss while keeping attended / (total + m) >= 0.85
+        const canMiss = Math.floor(attended / targetRatio - total);
+        if (canMiss <= 0) {
+          message = 'On the border — do not miss the next class';
+        } else if (canMiss === 1) {
+          message = 'Safe! You can miss 1 class and stay ≥ 85%';
+        } else {
+          message = `Safe! You can miss ${canMiss} classes and stay ≥ 85%`;
+        }
+      } else {
+        // Min consecutive classes needed: (attended + n) / (total + n) >= 0.85
+        const needed = Math.ceil((targetRatio * total - attended) / (1 - targetRatio));
+        message =
+          needed === 1
+            ? 'Attend the next 1 class to reach 85%'
+            : `Attend the next ${needed} classes to reach 85%`;
+      }
+
+      return { attended, total, percent, isEmpty: false, isSafe, message };
+    }
+
+    function getSubjectStats(subjectId) {
+      const sub = getSubjectById(subjectId);
+      let attended = Number(sub?.initAttended || 0);
+      let total = Number(sub?.initTotal || 0);
+
+      Object.values(state.data.attendance).forEach((rec) => {
+        if (rec.subjectId !== subjectId) return;
+        if (rec.status === 'present') {
+          attended += 1;
+          total += 1;
+        } else if (rec.status === 'absent') {
+          total += 1;
+        }
+      });
+
+      return computeAttendanceStats(attended, total);
+    }
+
+    function getOverallStats() {
+      let attended = 0;
+      let total = 0;
+      state.data.subjects.forEach((sub) => {
+        const st = getSubjectStats(sub.id);
+        attended += st.attended;
+        total += st.total;
+      });
+      return computeAttendanceStats(attended, total);
+    }
+
+    function getSubjectById(id) {
+      return state.data.subjects.find((s) => s.id === id);
+    }
+
+    // Merge recurring weekly timetable with single-day overrides for a specific date
+    function getClassesForDate(dateISO) {
+      const dayOfWeek = parseDateISO(dateISO).getDay();
+      const overrides = state.data.overrides || [];
+
+      // 1. Recurring slots for this weekday, excluding any suppressed by a single-day override
+      const recurring = state.data.timetable
+        .filter((slot) => {
+          if (slot.day !== dayOfWeek) return false;
+          const isSuppressed = overrides.some(
+            (ov) => ov.originalSlotId === slot.id && ov.sourceDate === dateISO
+          );
+          return !isSuppressed;
+        })
+        .map((slot) => ({ ...slot, isOverride: false }));
+
+      // 2. Single-day overrides scheduled onto this date
+      const addedOverrides = overrides
+        .filter((ov) => ov.targetDate === dateISO)
+        .map((ov) => ({
+          id: ov.id,
+          originalSlotId: ov.originalSlotId,
+          subjectId: ov.subjectId,
+          day: dayOfWeek,
+          startTime: ov.startTime,
+          endTime: ov.endTime,
+          room: ov.room,
+          isOverride: true,
+          overrideId: ov.id,
+          sourceDate: ov.sourceDate,
+          targetDate: ov.targetDate,
+        }));
+
+      return [...recurring, ...addedOverrides].sort((a, b) =>
+        a.startTime.localeCompare(b.startTime)
+      );
+    }
+
+    // ---------- Toast & Modal Helpers ----------
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById('modal-overlay');
+      const box = document.getElementById('modal-box');
+      box.innerHTML = html;
+      overlay.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.add('hidden');
+    }
+
+    document.getElementById('modal-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-overlay') closeModal();
+    });
+
+    function openConfirmModal({ title, message, confirmText = 'Confirm', onConfirm }) {
+      openModal(`
+        <div class="p-5">
+          <h3 class="text-base font-bold text-slate-900">${escapeHTML(title)}</h3>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${escapeHTML(message)}</p>
+          <div class="flex gap-2.5 mt-5">
+            <button id="confirm-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm hover:bg-slate-200 transition">Cancel</button>
+            <button id="confirm-ok" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm shadow-sm hover:bg-rose-700 transition">${escapeHTML(confirmText)}</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('confirm-cancel').onclick = closeModal;
+      document.getElementById('confirm-ok').onclick = () => {
+        closeModal();
+        if (onConfirm) onConfirm();
+      };
+    }
+
+    // ---------- Navigation ----------
+    const TAB_SUBTITLES = {
+      today: 'IIIT Kancheepuram • Attendance',
+      timetable: 'Weekly Repeating Timetable',
+      organizer: 'Deadlines, Submissions & Meetings',
+      resources: 'Subject-Wise Study Resources',
+    };
+
+    function setTab(tab) {
+      state.activeTab = tab;
+      document.getElementById('header-subtitle').textContent = TAB_SUBTITLES[tab] || 'IIIT Kancheepuram';
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tab;
+        const pill = btn.querySelector('.nav-pill');
+        btn.classList.toggle('text-indigo-700', isActive);
+        btn.classList.toggle('text-slate-500', !isActive);
+        pill.classList.toggle('bg-indigo-100', isActive);
+      });
+      render();
+      document.getElementById('main-content').scrollTop = 0;
+    }
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+
+    function render() {
+      const container = document.getElementById('main-content');
+      if (state.activeTab === 'today') {
+        container.innerHTML = renderTodayTab();
+        bindTodayEvents();
+      } else if (state.activeTab === 'timetable') {
+        container.innerHTML = renderTimetableTab();
+        bindTimetableEvents();
+      } else if (state.activeTab === 'organizer') {
+        container.innerHTML = renderOrganizerTab();
+        bindOrganizerEvents();
+      } else if (state.activeTab === 'resources') {
+        container.innerHTML = renderResourcesTab();
+        bindResourcesEvents();
+      }
+    }
+
+    // =========================================================================
+    // TAB 1: TODAY & ATTENDANCE
+    // =========================================================================
+    function renderTodayTab() {
+      const overall = getOverallStats();
+      const pctDisplay = overall.isEmpty ? '—' : `${overall.percent.toFixed(1)}%`;
+      const barWidth = overall.isEmpty ? 0 : Math.min(100, overall.percent);
+      const selectedDt = parseDateISO(state.selectedDate);
+      const dayOfWeek = selectedDt.getDay(); // 0=Sun, 1=Mon..6=Sat
+
+      const daySlots = getClassesForDate(state.selectedDate);
+
+      return `
+        <div class="space-y-5 animate-fade-in">
+          <!-- Overall Attendance Summary Card -->
+          <section class="rounded-3xl p-5 text-white shadow-lg ${overall.isSafe ? 'bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 shadow-indigo-200' : 'bg-gradient-to-br from-rose-600 via-rose-600 to-orange-600 shadow-rose-200'}">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-white/80">Overall Attendance</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span class="text-4xl font-extrabold tracking-tight">${pctDisplay}</span>
+                  <span class="text-xs font-medium text-white/80">${overall.attended} / ${overall.total} classes</span>
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${overall.isEmpty ? 'bg-white/20 text-white' : overall.isSafe ? 'bg-emerald-400/25 text-emerald-100 border border-emerald-300/30' : 'bg-white/20 text-white border border-white/30'}">
+                ${overall.isEmpty ? 'No Data' : overall.isSafe ? 'Safe ≥ 85%' : 'Shortage < 85%'}
+              </span>
+            </div>
+
+            <!-- Progress bar with 85% marker -->
+            <div class="mt-4">
+              <div class="relative h-2.5 w-full bg-black/20 rounded-full overflow-visible">
+                <div class="h-full rounded-full transition-all duration-500 ${overall.isSafe ? 'bg-emerald-300' : 'bg-amber-300'}" style="width: ${barWidth}%"></div>
+                <div class="absolute top-[-4px] bottom-[-4px] w-0.5 bg-white shadow-sm" style="left: 85%;" title="85% Minimum Requirement"></div>
+              </div>
+              <div class="flex items-center justify-between mt-2 text-[11px] font-medium text-white/85">
+                <span>${escapeHTML(overall.message)}</span>
+                <span class="font-bold">Min: 85%</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Date Selector Bar -->
+          <section class="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-sm flex items-center justify-between gap-2">
+            <button id="btn-prev-day" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition" aria-label="Previous Day">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+            </button>
+
+            <div class="flex-1 flex flex-col items-center">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-bold text-slate-800">${escapeHTML(formatFriendlyDate(state.selectedDate))}</span>
+                ${state.selectedDate !== formatDateISO(new Date()) ? `<button id="btn-go-today" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100">Today</button>` : ''}
+              </div>
+              <input id="input-date-picker" type="date" value="${state.selectedDate}" class="text-[11px] text-slate-500 bg-transparent border-none focus:outline-none cursor-pointer mt-0.5" />
+            </div>
+
+            <button id="btn-next-day" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition" aria-label="Next Day">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </section>
+
+          <!-- Scheduled Classes for Selected Date -->
+          <section>
+            <div class="flex items-center justify-between mb-2.5">
+              <h2 class="text-sm font-bold text-slate-800">Classes on ${dayOfWeek === 0 ? 'Sunday' : DAYS.find(d => d.id === dayOfWeek)?.full}</h2>
+              <span class="text-xs font-medium text-slate-500">${daySlots.length} ${daySlots.length === 1 ? 'class' : 'classes'}</span>
+            </div>
+
+            ${daySlots.length === 0 ? `
+              <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center">
+                <p class="text-sm font-semibold text-slate-700">No classes scheduled</p>
+                <p class="text-xs text-slate-500 mt-1">${dayOfWeek === 0 ? 'Enjoy your Sunday!' : 'Add classes in the Timetable tab to repeat weekly.'}</p>
+              </div>
+            ` : `
+              <div class="space-y-3">
+                ${daySlots.map((slot) => {
+                  const sub = getSubjectById(slot.subjectId);
+                  if (!sub) return '';
+                  const key = `${state.selectedDate}__${slot.id}`;
+                  const status = state.data.attendance[key]?.status || null;
+                  return `
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm relative overflow-hidden">
+                      <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background-color: ${sub.color}"></div>
+                      <div class="pl-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                          <div>
+                            <div class="flex items-center flex-wrap gap-1.5">
+                              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${escapeHTML(sub.code || 'SUB')}</span>
+                              <span class="text-xs font-semibold text-slate-500">${formatTime12h(slot.startTime)} – ${formatTime12h(slot.endTime)}</span>
+                              ${slot.isOverride ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">1-day change</span>` : ''}
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900 mt-1">${escapeHTML(sub.name)}</h3>
+                            ${slot.room ? `<p class="text-xs text-slate-500 mt-0.5">Room: ${escapeHTML(slot.room)}</p>` : ''}
+                          </div>
+                          <button data-move-slot="${slot.id}" data-is-override="${slot.isOverride ? '1' : '0'}" class="btn-move-slot text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition flex items-center gap-1 shrink-0" title="Move or edit class">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
+                            Move / Edit
+                          </button>
+                        </div>
+
+                        <!-- Quick Action Attendance Buttons -->
+                        <div class="grid grid-cols-3 gap-2 mt-3">
+                          <button data-mark="${slot.id}" data-sub="${sub.id}" data-status="present" class="btn-mark py-2 rounded-xl text-xs font-bold border transition ${status === 'present' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-emerald-50/60 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">
+                            ✓ Present
+                          </button>
+                          <button data-mark="${slot.id}" data-sub="${sub.id}" data-status="absent" class="btn-mark py-2 rounded-xl text-xs font-bold border transition ${status === 'absent' ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-rose-50/60 text-rose-700 border-rose-200 hover:bg-rose-100'}">
+                            ✕ Absent
+                          </button>
+                          <button data-mark="${slot.id}" data-sub="${sub.id}" data-status="cancelled" class="btn-mark py-2 rounded-xl text-xs font-bold border transition ${status === 'cancelled' ? 'bg-slate-700 text-white border-slate-700 shadow-sm' : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'}">
+                            ⊘ Cancel
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </section>
+
+          <!-- Subject-Wise Attendance Breakdown -->
+          <section>
+            <div class="flex items-center justify-between mb-2.5">
+              <h2 class="text-sm font-bold text-slate-800">Subject-Wise Attendance</h2>
+              <span class="text-[11px] font-semibold text-indigo-600">85% Rule</span>
+            </div>
+
+            ${state.data.subjects.length === 0 ? `
+              <div class="bg-white rounded-2xl p-5 text-center border border-slate-200">
+                <p class="text-sm text-slate-500">No subjects added yet. Go to Timetable → Manage Subjects.</p>
+              </div>
+            ` : `
+              <div class="space-y-2.5">
+                ${state.data.subjects.map((sub) => {
+                  const st = getSubjectStats(sub.id);
+                  const pctStr = st.isEmpty ? '—' : `${st.percent.toFixed(1)}%`;
+                  const barW = st.isEmpty ? 0 : Math.min(100, st.percent);
+                  return `
+                    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${sub.color}"></span>
+                          <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHTML(sub.name)}</h3>
+                            <p class="text-xs text-slate-500">${escapeHTML(sub.code || '')} • ${st.attended}/${st.total} attended</p>
+                          </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                          <div class="text-base font-extrabold ${st.isEmpty ? 'text-slate-400' : st.isSafe ? 'text-emerald-600' : 'text-rose-600'}">${pctStr}</div>
+                          <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${st.isEmpty ? 'bg-slate-100 text-slate-500' : st.isSafe ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                            ${st.isEmpty ? 'N/A' : st.isSafe ? 'Safe' : 'Shortage'}
+                          </span>
+                        </div>
+                      </div>
+                      <div class="relative h-1.5 w-full bg-slate-100 rounded-full mt-3 overflow-visible">
+                        <div class="h-full rounded-full transition-all duration-300 ${st.isSafe ? 'bg-emerald-500' : 'bg-rose-500'}" style="width: ${barW}%"></div>
+                        <div class="absolute top-[-2px] bottom-[-2px] w-0.5 bg-slate-400" style="left: 85%;"></div>
+                      </div>
+                      <p class="text-xs font-medium mt-2 ${st.isEmpty ? 'text-slate-400' : st.isSafe ? 'text-emerald-700' : 'text-rose-700'}">
+                        ${escapeHTML(st.message)}
+                      </p>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </section>
+        </div>
+      `;
+    }
+
+    function bindTodayEvents() {
+      document.getElementById('btn-prev-day')?.addEventListener('click', () => {
+        state.selectedDate = addDays(state.selectedDate, -1);
+        render();
+      });
+      document.getElementById('btn-next-day')?.addEventListener('click', () => {
+        state.selectedDate = addDays(state.selectedDate, 1);
+        render();
+      });
+      document.getElementById('btn-go-today')?.addEventListener('click', () => {
+        state.selectedDate = formatDateISO(new Date());
+        render();
+      });
+      document.getElementById('input-date-picker')?.addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.selectedDate = e.target.value;
+          render();
+        }
+      });
+
+      document.querySelectorAll('.btn-mark').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const slotId = btn.dataset.mark;
+          const subjectId = btn.dataset.sub;
+          const status = btn.dataset.status;
+          const key = `${state.selectedDate}__${slotId}`;
+
+          if (state.data.attendance[key]?.status === status) {
+            delete state.data.attendance[key];
+            showToast('Attendance cleared');
+          } else {
+            state.data.attendance[key] = {
+              date: state.selectedDate,
+              slotId,
+              subjectId,
+              status,
+            };
+            const label = status.charAt(0).toUpperCase() + status.slice(1);
+            showToast(`Marked as ${label}`);
+          }
+          saveData();
+          render();
+        });
+      });
+
+      document.querySelectorAll('.btn-move-slot').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const isOverride = btn.dataset.isOverride === '1';
+          if (isOverride) {
+            const ov = (state.data.overrides || []).find((o) => o.id === btn.dataset.moveSlot);
+            if (ov) openSlotModal(ov, true, state.selectedDate, true);
+          } else {
+            const slot = state.data.timetable.find((s) => s.id === btn.dataset.moveSlot);
+            if (slot) openSlotModal(slot, true, state.selectedDate, false);
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // TAB 2: WEEKLY REPEATING TIMETABLE
+    // =========================================================================
+    function renderTimetableTab() {
+      const slots = state.data.timetable
+        .filter((s) => s.day === state.selectedTimetableDay)
+        .sort((a, b) => a.startTime.localeCompare(b.startTime));
+      const overrides = (state.data.overrides || []).slice().sort((a, b) => a.targetDate.localeCompare(b.targetDate));
+
+      return `
+        <div class="space-y-4 animate-fade-in">
+          <!-- Top Action Row -->
+          <div class="flex items-center justify-between gap-2">
+            <button id="btn-manage-subjects" class="flex-1 py-2.5 px-3 rounded-2xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs shadow-sm hover:bg-slate-50 active:scale-[0.99] transition flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+              Manage Subjects (${state.data.subjects.length})
+            </button>
+            <button id="btn-add-slot" class="flex-1 py-2.5 px-3 rounded-2xl bg-indigo-600 text-white font-semibold text-xs shadow-sm shadow-indigo-200 hover:bg-indigo-700 active:scale-[0.99] transition flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              Add Class Slot
+            </button>
+          </div>
+
+          <!-- Day-of-Week Selector Pills -->
+          <div class="grid grid-cols-6 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-sm">
+            ${DAYS.map((d) => {
+              const active = d.id === state.selectedTimetableDay;
+              const count = state.data.timetable.filter((s) => s.day === d.id).length;
+              return `
+                <button data-tt-day="${d.id}" class="btn-tt-day py-2 rounded-xl flex flex-col items-center justify-center transition ${active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+                  <span class="text-xs font-bold">${d.short}</span>
+                  <span class="text-[10px] mt-0.5 ${active ? 'text-indigo-100' : 'text-slate-400'}">${count}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Repeating Notice -->
+          <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50/80 border border-indigo-100 text-indigo-700 text-xs font-medium">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+            <span>Repeats automatically every ${DAYS.find(d => d.id === state.selectedTimetableDay)?.full}.</span>
+          </div>
+
+          <!-- Slots List -->
+          ${slots.length === 0 ? `
+            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+              <p class="text-sm font-semibold text-slate-700">No classes on ${DAYS.find(d => d.id === state.selectedTimetableDay)?.full}</p>
+              <p class="text-xs text-slate-500 mt-1">Tap "+ Add Class Slot" to build your weekly timetable.</p>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${slots.map((slot) => {
+                const sub = getSubjectById(slot.subjectId);
+                if (!sub) return '';
+                return `
+                  <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm relative overflow-hidden">
+                    <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background-color: ${sub.color}"></div>
+                    <div class="pl-2.5">
+                      <div class="flex items-start justify-between gap-2">
+                        <div>
+                          <span class="text-xs font-bold text-indigo-600">${formatTime12h(slot.startTime)} – ${formatTime12h(slot.endTime)}</span>
+                          <h3 class="text-sm font-bold text-slate-900 mt-0.5">${escapeHTML(sub.name)}</h3>
+                          <p class="text-xs text-slate-500 mt-0.5">${escapeHTML(sub.code || '')}${slot.room ? ` • Room ${escapeHTML(slot.room)}` : ''}</p>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                        <button data-tt-move="${slot.id}" class="btn-tt-move flex-1 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">Move</button>
+                        <button data-tt-edit="${slot.id}" class="btn-tt-edit flex-1 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition">Edit</button>
+                        <button data-tt-del="${slot.id}" class="btn-tt-del px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-semibold hover:bg-rose-100 transition">Delete</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+
+          <!-- Active Single-Day Overrides -->
+          ${overrides.length > 0 ? `
+            <section class="pt-2">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">One-Day Schedule Changes (${overrides.length})</h2>
+              </div>
+              <div class="space-y-2">
+                ${overrides.map((ov) => {
+                  const sub = getSubjectById(ov.subjectId);
+                  return `
+                    <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold text-slate-900 truncate">${escapeHTML(sub?.name || 'Class')}</p>
+                        <p class="text-[11px] text-amber-900 mt-0.5">
+                          ${formatFriendlyDate(ov.targetDate)} • ${formatTime12h(ov.startTime)}–${formatTime12h(ov.endTime)}${ov.room ? ` • ${escapeHTML(ov.room)}` : ''}
+                        </p>
+                      </div>
+                      <button data-del-ov="${ov.id}" class="btn-del-ov px-2.5 py-1.5 rounded-xl bg-white border border-amber-200 text-rose-600 text-[11px] font-bold hover:bg-rose-50 shrink-0">
+                        Revert
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function bindTimetableEvents() {
+      document.getElementById('btn-manage-subjects')?.addEventListener('click', openManageSubjectsModal);
+      document.getElementById('btn-add-slot')?.addEventListener('click', () => {
+        if (state.data.subjects.length === 0) {
+          showToast('Add a subject first');
+          openSubjectFormModal();
+          return;
+        }
+        openSlotModal(null, false, null, false);
+      });
+
+      document.querySelectorAll('.btn-tt-day').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedTimetableDay = Number(btn.dataset.ttDay);
+          render();
+        });
+      });
+
+      document.querySelectorAll('.btn-tt-move').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const slot = state.data.timetable.find((s) => s.id === btn.dataset.ttMove);
+          if (slot) openSlotModal(slot, true, null, false);
+        });
+      });
+
+      document.querySelectorAll('.btn-tt-edit').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const slot = state.data.timetable.find((s) => s.id === btn.dataset.ttEdit);
+          if (slot) openSlotModal(slot, false, null, false);
+        });
+      });
+
+      document.querySelectorAll('.btn-tt-del').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.ttDel;
+          openConfirmModal({
+            title: 'Remove Class Slot?',
+            message: 'This will remove the class from your weekly repeating timetable. Past attendance records remain intact.',
+            confirmText: 'Remove',
+            onConfirm: () => {
+              state.data.timetable = state.data.timetable.filter((s) => s.id !== id);
+              saveData();
+              showToast('Class slot removed');
+              render();
+            },
+          });
+        });
+      });
+
+      document.querySelectorAll('.btn-del-ov').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delOv;
+          state.data.overrides = (state.data.overrides || []).filter((o) => o.id !== id);
+          saveData();
+          showToast('One-day change reverted');
+          render();
+        });
+      });
+    }
+
+    // Modal: Add / Edit / Move Class Slot (with One-Day vs Semester Scope Selector)
+    function openSlotModal(slot = null, isMoveMode = false, contextDateISO = null, isEditingOverride = false) {
+      const isEdit = Boolean(slot);
+      const title = isEditingOverride
+        ? 'Edit One-Day Change'
+        : isMoveMode
+        ? 'Move / Reschedule Class'
+        : isEdit
+        ? 'Edit Class Slot'
+        : 'Add Class Slot';
+
+      const defaultDay = slot && !isEditingOverride ? slot.day : state.selectedTimetableDay;
+      const defaultSourceDate = isEditingOverride
+        ? slot.sourceDate
+        : contextDateISO || getNextDateForWeekday(defaultDay);
+      const defaultTargetDate = isEditingOverride ? slot.targetDate : defaultSourceDate;
+      const initialScope = isEditingOverride || contextDateISO ? 'single' : 'semester';
+
+      openModal(`
+        <div class="p-5 overflow-y-auto">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">${title}</h3>
+            <button id="slot-close" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+          <form id="slot-form" class="space-y-3.5">
+            ${isEdit && !isEditingOverride ? `
+              <!-- Scope Selector: One Day vs Throughout the Semester -->
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Apply this change to:</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="scope-card cursor-pointer rounded-2xl border-2 p-2.5 transition ${initialScope === 'single' ? 'border-indigo-600 bg-indigo-50/70' : 'border-slate-200 bg-white'}">
+                    <input type="radio" name="slot-scope" value="single" class="sr-only" ${initialScope === 'single' ? 'checked' : ''} />
+                    <div class="text-xs font-bold text-slate-900">Only for this day</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">1-day override only</div>
+                  </label>
+                  <label class="scope-card cursor-pointer rounded-2xl border-2 p-2.5 transition ${initialScope === 'semester' ? 'border-indigo-600 bg-indigo-50/70' : 'border-slate-200 bg-white'}">
+                    <input type="radio" name="slot-scope" value="semester" class="sr-only" ${initialScope === 'semester' ? 'checked' : ''} />
+                    <div class="text-xs font-bold text-slate-900">Entire semester</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">Updates weekly repeat</div>
+                  </label>
+                </div>
+              </div>
+            ` : ''}
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
+              <select id="slot-subject" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                ${state.data.subjects.map((s) => `<option value="${s.id}" ${slot?.subjectId === s.id ? 'selected' : ''}>${escapeHTML(s.name)} (${escapeHTML(s.code || 'SUB')})</option>`).join('')}
+              </select>
+            </div>
+
+            <!-- Recurring Day Picker (shown for 'semester' scope or new slot) -->
+            <div id="slot-semester-fields" class="${initialScope === 'single' && isEdit ? 'hidden' : ''}">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Day of Week</label>
+              <select id="slot-day" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                ${DAYS.map((d) => `<option value="${d.id}" ${defaultDay === d.id ? 'selected' : ''}>${d.full}</option>`).join('')}
+              </select>
+            </div>
+
+            <!-- One-Day Date Pickers (shown for 'single' scope) -->
+            <div id="slot-single-fields" class="grid grid-cols-2 gap-3 ${initialScope === 'single' && isEdit ? '' : 'hidden'}">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Original Date</label>
+                <input id="slot-source-date" type="date" value="${defaultSourceDate}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Move To Date</label>
+                <input id="slot-target-date" type="date" value="${defaultTargetDate}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Start Time</label>
+                <input id="slot-start" type="time" required value="${slot?.startTime || '09:00'}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">End Time</label>
+                <input id="slot-end" type="time" required value="${slot?.endTime || '10:00'}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Room / Hall (Optional)</label>
+              <input id="slot-room" type="text" placeholder="e.g., H05, CS-Lab 1" value="${escapeHTML(slot?.room || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="pt-2 flex gap-2.5">
+              ${isEditingOverride ? `<button type="button" id="slot-revert-ov" class="px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-600 font-semibold text-sm">Revert</button>` : ''}
+              <button type="button" id="slot-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancel</button>
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm shadow-sm hover:bg-indigo-700">${isEdit ? 'Save Change' : 'Add Slot'}</button>
+            </div>
+          </form>
+        </div>
+      `);
+
+      document.querySelectorAll('input[name="slot-scope"]').forEach((radio) => {
+        radio.addEventListener('change', (e) => {
+          const scope = e.target.value;
+          document.querySelectorAll('.scope-card').forEach((card) => {
+            const checked = card.querySelector('input').checked;
+            card.classList.toggle('border-indigo-600', checked);
+            card.classList.toggle('bg-indigo-50/70', checked);
+            card.classList.toggle('border-slate-200', !checked);
+            card.classList.toggle('bg-white', !checked);
+          });
+          document.getElementById('slot-semester-fields')?.classList.toggle('hidden', scope === 'single');
+          document.getElementById('slot-single-fields')?.classList.toggle('hidden', scope !== 'single');
+        });
+      });
+
+      document.getElementById('slot-revert-ov')?.addEventListener('click', () => {
+        state.data.overrides = (state.data.overrides || []).filter((o) => o.id !== slot.id);
+        saveData();
+        closeModal();
+        showToast('One-day change reverted');
+        render();
+      });
+
+      document.getElementById('slot-close').onclick = closeModal;
+      document.getElementById('slot-cancel').onclick = closeModal;
+      document.getElementById('slot-form').onsubmit = (e) => {
+        e.preventDefault();
+        const subjectId = document.getElementById('slot-subject').value;
+        const startTime = document.getElementById('slot-start').value;
+        const endTime = document.getElementById('slot-end').value;
+        const room = document.getElementById('slot-room').value.trim();
+
+        if (isEditingOverride) {
+          slot.subjectId = subjectId;
+          slot.sourceDate = document.getElementById('slot-source-date').value;
+          slot.targetDate = document.getElementById('slot-target-date').value;
+          slot.startTime = startTime;
+          slot.endTime = endTime;
+          slot.room = room;
+          showToast(`Updated for ${formatFriendlyDate(slot.targetDate)} only`);
+        } else if (isEdit) {
+          const scope = document.querySelector('input[name="slot-scope"]:checked')?.value || 'semester';
+          if (scope === 'single') {
+            const sourceDate = document.getElementById('slot-source-date').value;
+            const targetDate = document.getElementById('slot-target-date').value;
+            if (!Array.isArray(state.data.overrides)) state.data.overrides = [];
+            state.data.overrides.push({
+              id: uid('ov'),
+              originalSlotId: slot.id,
+              sourceDate,
+              targetDate,
+              subjectId,
+              startTime,
+              endTime,
+              room,
+            });
+            showToast(`Updated for ${formatFriendlyDate(targetDate)} only`);
+          } else {
+            const day = Number(document.getElementById('slot-day').value);
+            slot.subjectId = subjectId;
+            slot.day = day;
+            slot.startTime = startTime;
+            slot.endTime = endTime;
+            slot.room = room;
+            state.selectedTimetableDay = day;
+            showToast('Updated for the entire semester');
+          }
+        } else {
+          const day = Number(document.getElementById('slot-day').value);
+          state.data.timetable.push({
+            id: uid('tt'),
+            subjectId,
+            day,
+            startTime,
+            endTime,
+            room,
+          });
+          state.selectedTimetableDay = day;
+          showToast('Class slot added');
+        }
+        saveData();
+        closeModal();
+        render();
+      };
+    }
+
+    // Modal: Manage Subjects
+    function openManageSubjectsModal() {
+      openModal(`
+        <div class="p-5 overflow-y-auto">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">Manage Subjects</h3>
+            <button id="sub-mgr-close" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+
+          <button id="btn-new-subject" class="w-full py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-bold shadow-sm hover:bg-indigo-700 transition mb-4">
+            + Add New Subject
+          </button>
+
+          ${state.data.subjects.length === 0 ? `
+            <p class="text-xs text-slate-500 text-center py-6">No subjects yet. Add your first course above.</p>
+          ` : `
+            <div class="space-y-2.5">
+              ${state.data.subjects.map((sub) => `
+                <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color: ${sub.color}"></span>
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-slate-900 truncate">${escapeHTML(sub.name)}</p>
+                      <p class="text-[11px] text-slate-500">${escapeHTML(sub.code || 'No code')}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button data-edit-sub="${sub.id}" class="btn-edit-sub px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-indigo-600 text-xs font-semibold hover:bg-indigo-50">Edit</button>
+                    <button data-del-sub="${sub.id}" class="btn-del-sub px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-rose-600 text-xs font-semibold hover:bg-rose-50">Del</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `);
+
+      document.getElementById('sub-mgr-close').onclick = closeModal;
+      document.getElementById('btn-new-subject').onclick = () => openSubjectFormModal(null);
+
+      document.querySelectorAll('.btn-edit-sub').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sub = getSubjectById(btn.dataset.editSub);
+          if (sub) openSubjectFormModal(sub);
+        });
+      });
+
+      document.querySelectorAll('.btn-del-sub').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delSub;
+          const sub = getSubjectById(id);
+          openConfirmModal({
+            title: `Delete "${sub?.name || 'Subject'}"?`,
+            message: 'This will also remove its timetable slots. Resources and tasks will remain intact.',
+            confirmText: 'Delete',
+            onConfirm: () => {
+              state.data.subjects = state.data.subjects.filter((s) => s.id !== id);
+              state.data.timetable = state.data.timetable.filter((t) => t.subjectId !== id);
+              state.data.overrides = (state.data.overrides || []).filter((o) => o.subjectId !== id);
+              if (state.resourceSubjectFilter === id) state.resourceSubjectFilter = 'all';
+              saveData();
+              showToast('Subject deleted');
+              render();
+            },
+          });
+        });
+      });
+    }
+
+    // Modal: Add / Edit Subject Form
+    function openSubjectFormModal(sub = null) {
+      const isEdit = Boolean(sub);
+      let selectedColor = sub?.color || COLOR_PALETTE[0].hex;
+
+      openModal(`
+        <div class="p-5 overflow-y-auto">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Edit Subject' : 'Add Subject'}</h3>
+            <button id="sub-form-close" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+          <form id="sub-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Subject Name</label>
+              <input id="sub-name" type="text" required placeholder="e.g., Data Structures & Algorithms" value="${escapeHTML(sub?.name || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Course Code (Optional)</label>
+              <input id="sub-code" type="text" placeholder="e.g., CS201" value="${escapeHTML(sub?.code || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1.5">Color Tag</label>
+              <div class="flex flex-wrap gap-2">
+                ${COLOR_PALETTE.map((c) => `
+                  <button type="button" data-color="${c.hex}" class="btn-pick-color w-8 h-8 rounded-full transition flex items-center justify-center ${selectedColor === c.hex ? 'ring-2 ring-offset-2 ring-slate-800 scale-110' : ''}" style="background-color: ${c.hex}" title="${c.name}">
+                    ${selectedColor === c.hex ? '<span class="text-white text-xs font-bold">✓</span>' : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80">
+              <p class="text-[11px] font-bold text-slate-700 mb-2">Initial Attendance (Mid-Semester Start)</p>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Classes Attended</label>
+                  <input id="sub-init-att" type="number" min="0" value="${sub?.initAttended ?? 0}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Total Conducted</label>
+                  <input id="sub-init-tot" type="number" min="0" value="${sub?.initTotal ?? 0}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+            </div>
+            <div class="pt-2 flex gap-2.5">
+              <button type="button" id="sub-form-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancel</button>
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm shadow-sm hover:bg-indigo-700">${isEdit ? 'Save Changes' : 'Add Subject'}</button>
+            </div>
+          </form>
+        </div>
+      `);
+
+      document.querySelectorAll('.btn-pick-color').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedColor = btn.dataset.color;
+          document.querySelectorAll('.btn-pick-color').forEach((b) => {
+            const active = b.dataset.color === selectedColor;
+            b.classList.toggle('ring-2', active);
+            b.classList.toggle('ring-offset-2', active);
+            b.classList.toggle('ring-slate-800', active);
+            b.classList.toggle('scale-110', active);
+            b.innerHTML = active ? '<span class="text-white text-xs font-bold">✓</span>' : '';
+          });
+        });
+      });
+
+      document.getElementById('sub-form-close').onclick = closeModal;
+      document.getElementById('sub-form-cancel').onclick = closeModal;
+      document.getElementById('sub-form').onsubmit = (e) => {
+        e.preventDefault();
+        const name = document.getElementById('sub-name').value.trim();
+        const code = document.getElementById('sub-code').value.trim();
+        const initAttended = Math.max(0, Number(document.getElementById('sub-init-att').value) || 0);
+        const initTotal = Math.max(initAttended, Number(document.getElementById('sub-init-tot').value) || 0);
+
+        if (isEdit) {
+          sub.name = name;
+          sub.code = code;
+          sub.color = selectedColor;
+          sub.initAttended = initAttended;
+          sub.initTotal = initTotal;
+          showToast('Subject updated');
+        } else {
+          state.data.subjects.push({
+            id: uid('sub'),
+            name,
+            code,
+            color: selectedColor,
+            initAttended,
+            initTotal,
+          });
+          showToast('Subject added');
+        }
+        saveData();
+        closeModal();
+        render();
+      };
+    }
+
+    // =========================================================================
+    // TAB 3: ORGANIZER (DEADLINES, SUBMISSIONS, MEETINGS, EXAMS)
+    // =========================================================================
+    function getDueBadge(dueDate, completed) {
+      if (completed) return { text: 'Completed', cls: 'bg-emerald-100 text-emerald-700' };
+      if (!dueDate) return { text: 'No date', cls: 'bg-slate-100 text-slate-600' };
+      const todayISO = formatDateISO(new Date());
+      if (dueDate < todayISO) return { text: 'Overdue', cls: 'bg-rose-100 text-rose-700' };
+      if (dueDate === todayISO) return { text: 'Due Today', cls: 'bg-amber-100 text-amber-800' };
+      if (dueDate === addDays(todayISO, 1)) return { text: 'Tomorrow', cls: 'bg-indigo-100 text-indigo-700' };
+      return { text: formatFriendlyDate(dueDate), cls: 'bg-slate-100 text-slate-600' };
+    }
+
+    function renderOrganizerTab() {
+      const filters = ['all', 'pending', 'completed', ...TASK_CATEGORIES];
+      const filtered = state.data.tasks
+        .filter((t) => {
+          if (state.taskFilter === 'all') return true;
+          if (state.taskFilter === 'pending') return !t.completed;
+          if (state.taskFilter === 'completed') return t.completed;
+          return t.category === state.taskFilter;
+        })
+        .sort((a, b) => {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+          return (a.dueDate || '9999-99-99').localeCompare(b.dueDate || '9999-99-99');
+        });
+
+      const pendingCount = state.data.tasks.filter((t) => !t.completed).length;
+
+      return `
+        <div class="space-y-4 animate-fade-in">
+          <!-- Header Row -->
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Your Tasks & Deadlines</h2>
+              <p class="text-xs text-slate-500">${pendingCount} pending ${pendingCount === 1 ? 'item' : 'items'}</p>
+            </div>
+            <button id="btn-add-task" class="py-2.5 px-4 rounded-2xl bg-indigo-600 text-white text-xs font-bold shadow-sm shadow-indigo-200 hover:bg-indigo-700 active:scale-[0.99] transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              Add Item
+            </button>
+          </div>
+
+          <!-- Filter Pills -->
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            ${filters.map((f) => {
+              const label = f === 'all' ? 'All' : f === 'pending' ? 'Pending' : f === 'completed' ? 'Done' : f;
+              const active = state.taskFilter === f;
+              return `
+                <button data-tfilter="${f}" class="btn-tfilter px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'}">
+                  ${label}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Tasks List -->
+          ${filtered.length === 0 ? `
+            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+              <p class="text-sm font-semibold text-slate-700">All clear here!</p>
+              <p class="text-xs text-slate-500 mt-1">Add project deadlines, submissions, club meetings, or exams.</p>
+            </div>
+          ` : `
+            <div class="space-y-2.5">
+              ${filtered.map((task) => {
+                const sub = task.subjectId ? getSubjectById(task.subjectId) : null;
+                const badge = getDueBadge(task.dueDate, task.completed);
+                return `
+                  <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm ${task.completed ? 'opacity-70' : ''}">
+                    <div class="flex items-start gap-3">
+                      <button data-toggle-task="${task.id}" class="btn-toggle-task mt-0.5 w-5 h-5 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${task.completed ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 hover:border-indigo-500'}" aria-label="Toggle completion">
+                        ${task.completed ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>' : ''}
+                      </button>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center flex-wrap gap-1.5">
+                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">${escapeHTML(task.category)}</span>
+                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${badge.cls}">${escapeHTML(badge.text)}${task.dueTime && !task.completed ? ` • ${formatTime12h(task.dueTime)}` : ''}</span>
+                          ${sub ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md text-white" style="background-color: ${sub.color}">${escapeHTML(sub.code || sub.name)}</span>` : ''}
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-900 mt-1.5 ${task.completed ? 'line-through text-slate-500' : ''}">${escapeHTML(task.title)}</h3>
+                        ${task.notes ? `<p class="text-xs text-slate-600 mt-1">${escapeHTML(task.notes)}</p>` : ''}
+                        <div class="flex items-center justify-end gap-3 mt-2.5 pt-2 border-t border-slate-100">
+                          <button data-edit-task="${task.id}" class="btn-edit-task text-xs font-semibold text-indigo-600 hover:underline">Edit</button>
+                          <button data-del-task="${task.id}" class="btn-del-task text-xs font-semibold text-rose-600 hover:underline">Delete</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function bindOrganizerEvents() {
+      document.getElementById('btn-add-task')?.addEventListener('click', () => openTaskModal(null));
+
+      document.querySelectorAll('.btn-tfilter').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.taskFilter = btn.dataset.tfilter;
+          render();
+        });
+      });
+
+      document.querySelectorAll('.btn-toggle-task').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const task = state.data.tasks.find((t) => t.id === btn.dataset.toggleTask);
+          if (task) {
+            task.completed = !task.completed;
+            saveData();
+            showToast(task.completed ? 'Marked complete' : 'Marked pending');
+            render();
+          }
+        });
+      });
+
+      document.querySelectorAll('.btn-edit-task').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const task = state.data.tasks.find((t) => t.id === btn.dataset.editTask);
+          if (task) openTaskModal(task);
+        });
+      });
+
+      document.querySelectorAll('.btn-del-task').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delTask;
+          state.data.tasks = state.data.tasks.filter((t) => t.id !== id);
+          saveData();
+          showToast('Item deleted');
+          render();
+        });
+      });
+    }
+
+    function openTaskModal(task = null) {
+      const isEdit = Boolean(task);
+      openModal(`
+        <div class="p-5 overflow-y-auto">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Edit Organizer Item' : 'Add Organizer Item'}</h3>
+            <button id="task-close" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+          <form id="task-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Title</label>
+              <input id="task-title" type="text" required placeholder="e.g., OS Lab 4 Submission" value="${escapeHTML(task?.title || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                <select id="task-cat" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  ${TASK_CATEGORIES.map((c) => `<option value="${c}" ${task?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Subject (Optional)</label>
+                <select id="task-sub" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="">General</option>
+                  ${state.data.subjects.map((s) => `<option value="${s.id}" ${task?.subjectId === s.id ? 'selected' : ''}>${escapeHTML(s.code || s.name)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Due Date</label>
+                <input id="task-date" type="date" value="${task?.dueDate || formatDateISO(new Date())}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Time (Optional)</label>
+                <input id="task-time" type="time" value="${task?.dueTime || ''}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Notes (Optional)</label>
+              <textarea id="task-notes" rows="2" placeholder="Details, links, venue..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHTML(task?.notes || '')}</textarea>
+            </div>
+            <div class="pt-2 flex gap-2.5">
+              <button type="button" id="task-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancel</button>
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm shadow-sm hover:bg-indigo-700">${isEdit ? 'Save Changes' : 'Add Item'}</button>
+            </div>
+          </form>
+        </div>
+      `);
+
+      document.getElementById('task-close').onclick = closeModal;
+      document.getElementById('task-cancel').onclick = closeModal;
+      document.getElementById('task-form').onsubmit = (e) => {
+        e.preventDefault();
+        const title = document.getElementById('task-title').value.trim();
+        const category = document.getElementById('task-cat').value;
+        const subjectId = document.getElementById('task-sub').value || null;
+        const dueDate = document.getElementById('task-date').value;
+        const dueTime = document.getElementById('task-time').value;
+        const notes = document.getElementById('task-notes').value.trim();
+
+        if (isEdit) {
+          task.title = title;
+          task.category = category;
+          task.subjectId = subjectId;
+          task.dueDate = dueDate;
+          task.dueTime = dueTime;
+          task.notes = notes;
+          showToast('Item updated');
+        } else {
+          state.data.tasks.push({
+            id: uid('tsk'),
+            title,
+            category,
+            subjectId,
+            dueDate,
+            dueTime,
+            notes,
+            completed: false,
+          });
+          showToast('Item added');
+        }
+        saveData();
+        closeModal();
+        render();
+      };
+    }
+
+    // =========================================================================
+    // TAB 4: SUBJECT RESOURCES
+    // =========================================================================
+    function renderResourcesTab() {
+      const q = state.resourceSearch.toLowerCase();
+      const filtered = state.data.resources.filter((r) => {
+        const matchSub = state.resourceSubjectFilter === 'all' || r.subjectId === state.resourceSubjectFilter;
+        const matchSearch = !q || r.title.toLowerCase().includes(q) || (r.notes || '').toLowerCase().includes(q) || (r.category || '').toLowerCase().includes(q);
+        return matchSub && matchSearch;
+      });
+      const activeSub = state.resourceSubjectFilter !== 'all' ? getSubjectById(state.resourceSubjectFilter) : null;
+
+      return `
+        <div class="space-y-4 animate-fade-in">
+          <!-- Top Action Bar: Edit Subjects + Add Resource -->
+          <div class="flex items-center gap-2">
+            <button id="btn-res-manage-subjects" class="flex-1 py-2.5 px-3 rounded-2xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs shadow-sm hover:bg-slate-50 active:scale-[0.99] transition flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+              Edit Subjects (${state.data.subjects.length})
+            </button>
+            <button id="btn-add-res" class="flex-1 py-2.5 px-3 rounded-2xl bg-indigo-600 text-white text-xs font-bold shadow-sm shadow-indigo-200 hover:bg-indigo-700 active:scale-[0.99] transition flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              Add Resource
+            </button>
+          </div>
+
+          <!-- Search Bar -->
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            <input id="input-res-search" type="text" placeholder="Search notes, slides, books..." value="${escapeHTML(state.resourceSearch)}" class="w-full pl-9 pr-3 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <!-- Subject Filter Pills -->
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button data-rfilter="all" class="btn-rfilter px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${state.resourceSubjectFilter === 'all' ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'}">
+              All Subjects
+            </button>
+            ${state.data.subjects.map((s) => `
+              <button data-rfilter="${s.id}" class="btn-rfilter px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 ${state.resourceSubjectFilter === s.id ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'}">
+                <span class="w-2 h-2 rounded-full" style="background-color: ${s.color}"></span>
+                ${escapeHTML(s.code || s.name)}
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- Quick Inline Subject Edit Banner when a specific subject is selected -->
+          ${activeSub ? `
+            <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color: ${activeSub.color}"></span>
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-900 truncate">${escapeHTML(activeSub.name)}</p>
+                  <p class="text-[11px] text-slate-500">${escapeHTML(activeSub.code || 'No course code')}</p>
+                </div>
+              </div>
+              <button data-quick-edit-sub="${activeSub.id}" class="btn-quick-edit-sub px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 shrink-0">
+                Edit Subject
+              </button>
+            </div>
+          ` : ''}
+
+          <!-- Resource Cards -->
+          ${filtered.length === 0 ? `
+            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+              <p class="text-sm font-semibold text-slate-700">No resources found</p>
+              <p class="text-xs text-slate-500 mt-1">Save Google Drive links, lecture slides, books, and lab manuals.</p>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${filtered.map((res) => {
+                const sub = getSubjectById(res.subjectId);
+                return `
+                  <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center flex-wrap gap-1.5">
+                        ${sub ? `
+                          <button data-quick-edit-sub="${sub.id}" class="btn-quick-edit-sub text-[10px] font-bold px-2 py-0.5 rounded-md text-white flex items-center gap-1 hover:opacity-90" style="background-color: ${sub.color}" title="Tap to edit subject">
+                            ${escapeHTML(sub.code || sub.name)} ✎
+                          </button>
+                        ` : ''}
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${escapeHTML(res.category)}</span>
+                      </div>
+                      ${res.url ? `
+                        <a href="${escapeHTML(res.url)}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 shrink-0">
+                          Open
+                          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                        </a>
+                      ` : ''}
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-900 mt-1.5">${escapeHTML(res.title)}</h3>
+                    ${res.notes ? `<p class="text-xs text-slate-600 mt-1">${escapeHTML(res.notes)}</p>` : ''}
+                    <div class="flex items-center justify-end gap-3 mt-2.5 pt-2 border-t border-slate-100">
+                      <button data-edit-res="${res.id}" class="btn-edit-res text-xs font-semibold text-indigo-600 hover:underline">Edit</button>
+                      <button data-del-res="${res.id}" class="btn-del-res text-xs font-semibold text-rose-600 hover:underline">Delete</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function bindResourcesEvents() {
+      document.getElementById('btn-res-manage-subjects')?.addEventListener('click', openManageSubjectsModal);
+
+      document.querySelectorAll('.btn-quick-edit-sub').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sub = getSubjectById(btn.dataset.quickEditSub);
+          if (sub) openSubjectFormModal(sub);
+        });
+      });
+
+      const searchInput = document.getElementById('input-res-search');
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          state.resourceSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const newInput = document.getElementById('input-res-search');
+          if (newInput) {
+            newInput.focus();
+            newInput.setSelectionRange(pos, pos);
+          }
+        });
+      }
+
+      document.querySelectorAll('.btn-rfilter').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.resourceSubjectFilter = btn.dataset.rfilter;
+          render();
+        });
+      });
+
+      document.getElementById('btn-add-res')?.addEventListener('click', () => {
+        if (state.data.subjects.length === 0) {
+          showToast('Add a subject first');
+          openSubjectFormModal();
+          return;
+        }
+        openResourceModal(null);
+      });
+
+      document.querySelectorAll('.btn-edit-res').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = state.data.resources.find((r) => r.id === btn.dataset.editRes);
+          if (res) openResourceModal(res);
+        });
+      });
+
+      document.querySelectorAll('.btn-del-res').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delRes;
+          state.data.resources = state.data.resources.filter((r) => r.id !== id);
+          saveData();
+          showToast('Resource deleted');
+          render();
+        });
+      });
+    }
+
+    function openResourceModal(res = null) {
+      const isEdit = Boolean(res);
+      const defaultSubId = res?.subjectId || (state.resourceSubjectFilter !== 'all' ? state.resourceSubjectFilter : state.data.subjects[0]?.id || '');
+
+      openModal(`
+        <div class="p-5 overflow-y-auto">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Edit Resource' : 'Add Resource'}</h3>
+            <button id="res-close" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+          <form id="res-form" class="space-y-3.5">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
+                <select id="res-sub" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  ${state.data.subjects.map((s) => `<option value="${s.id}" ${defaultSubId === s.id ? 'selected' : ''}>${escapeHTML(s.code || s.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Type</label>
+                <select id="res-cat" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  ${RESOURCE_CATEGORIES.map((c) => `<option value="${c}" ${res?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Title</label>
+              <input id="res-title" type="text" required placeholder="e.g., Unit 3 Lecture Slides" value="${escapeHTML(res?.title || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Link / URL (Optional)</label>
+              <input id="res-url" type="url" placeholder="https://drive.google.com/..." value="${escapeHTML(res?.url || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Notes (Optional)</label>
+              <textarea id="res-notes" rows="2" placeholder="Important topics, page numbers..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHTML(res?.notes || '')}</textarea>
+            </div>
+            <div class="pt-2 flex gap-2.5">
+              <button type="button" id="res-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancel</button>
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm shadow-sm hover:bg-indigo-700">${isEdit ? 'Save Changes' : 'Add Resource'}</button>
+            </div>
+          </form>
+        </div>
+      `);
+
+      document.getElementById('res-close').onclick = closeModal;
+      document.getElementById('res-cancel').onclick = closeModal;
+      document.getElementById('res-form').onsubmit = (e) => {
+        e.preventDefault();
+        const subjectId = document.getElementById('res-sub').value;
+        const category = document.getElementById('res-cat').value;
+        const title = document.getElementById('res-title').value.trim();
+        const url = document.getElementById('res-url').value.trim();
+        const notes = document.getElementById('res-notes').value.trim();
+
+        if (isEdit) {
+          res.subjectId = subjectId;
+          res.category = category;
+          res.title = title;
+          res.url = url;
+          res.notes = notes;
+          showToast('Resource updated');
+        } else {
+          state.data.resources.push({
+            id: uid('res'),
+            subjectId,
+            category,
+            title,
+            url,
+            notes,
+          });
+          showToast('Resource added');
+        }
+        saveData();
+        closeModal();
+        render();
+      };
+    }
+
+    // =========================================================================
+    // SETTINGS & BACKUP MODAL
+    // =========================================================================
+    document.getElementById('btn-open-settings').addEventListener('click', () => {
+      openModal(`
+        <div class="p-5 overflow-y-auto">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">Settings & Backup</h3>
+            <button id="set-close" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+          <div class="space-y-3">
+            <div class="bg-indigo-50 rounded-2xl p-3.5 border border-indigo-100">
+              <p class="text-xs font-bold text-indigo-900">IIIT Kancheepuram • 85% Rule</p>
+              <p class="text-[11px] text-indigo-700 mt-0.5">All attendance, timetable, organizer, and resource data is stored offline on your device.</p>
+            </div>
+
+            <button id="btn-export-json" class="w-full py-2.5 px-4 rounded-2xl bg-white border border-slate-200 text-slate-800 text-xs font-bold hover:bg-slate-50 transition flex items-center justify-between">
+              <span>Copy Backup JSON to Clipboard</span>
+              <span class="text-indigo-600">Copy</span>
+            </button>
+
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 space-y-2">
+              <label class="block text-xs font-bold text-slate-700">Restore from Backup JSON</label>
+              <textarea id="input-import-json" rows="2" placeholder="Paste your backup JSON here..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+              <button id="btn-import-json" class="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition">Import Backup</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="btn-reset-sample" class="py-2.5 px-3 rounded-2xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">Load Sample Data</button>
+              <button id="btn-clear-data" class="py-2.5 px-3 rounded-2xl bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100 transition">Clear All Data</button>
+            </div>
+          </div>
+        </div>
+      `);
+
+      document.getElementById('set-close').onclick = closeModal;
+
+      document.getElementById('btn-export-json').onclick = () => {
+        try {
+          const jsonStr = JSON.stringify(state.data, null, 2);
+          const temp = document.createElement('textarea');
+          temp.value = jsonStr;
+          temp.style.position = 'fixed';
+          temp.style.opacity = '0';
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand('copy');
+          document.body.removeChild(temp);
+          showToast('Backup JSON copied!');
+        } catch (err) {
+          showToast('Could not copy backup');
+        }
+      };
+
+      document.getElementById('btn-import-json').onclick = () => {
+        const raw = document.getElementById('input-import-json').value.trim();
+        if (!raw) {
+          showToast('Paste JSON first');
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.subjects) || !Array.isArray(parsed.timetable)) {
+            throw new Error('Invalid format');
+          }
+          if (!Array.isArray(parsed.overrides)) parsed.overrides = [];
+          if (!Array.isArray(parsed.tasks)) parsed.tasks = [];
+          if (!Array.isArray(parsed.resources)) parsed.resources = [];
+          if (!parsed.attendance || typeof parsed.attendance !== 'object') parsed.attendance = {};
+          state.data = parsed;
+          saveData();
+          closeModal();
+          showToast('Backup restored!');
+          render();
+        } catch (err) {
+          showToast('Invalid JSON backup');
+        }
+      };
+
+      document.getElementById('btn-reset-sample').onclick = () => {
+        openConfirmModal({
+          title: 'Load Sample Data?',
+          message: 'This will replace your current data with sample IIITK courses, timetable, tasks, and resources.',
+          confirmText: 'Load Sample',
+          onConfirm: () => {
+            state.data = createSampleData();
+            saveData();
+            showToast('Sample data loaded');
+            render();
+          },
+        });
+      };
+
+      document.getElementById('btn-clear-data').onclick = () => {
+        openConfirmModal({
+          title: 'Clear All Data?',
+          message: 'This will wipe all sample subjects, timetable slots, attendance, tasks, and resources so you can enter your own IIITK schedule from scratch.',
+          confirmText: 'Clear Everything',
+          onConfirm: () => {
+            state.data = { subjects: [], timetable: [], attendance: {}, overrides: [], tasks: [], resources: [] };
+            saveData();
+            showToast('All data cleared');
+            render();
+          },
+        });
+      };
+    });
+
+    // ---------- Initialize App ----------
+    loadData();
+    setTab('today');
+  </script>
+</body>
+</html>
