@@ -1,7 +1,7 @@
-# GitHub Actions workflow to package the Track 85 HTML app and icon.png into an Android APK
+# GitHub Actions workflow to build IIITK Track 85 v2.0 Android APK
+# Includes: 100% offline CSS/fonts, Home Screen Widget, Notifications, Share Sheet, & Persistent Signing
 name: Build Track 85 APK
 
-# Automatically build on push to main/master, and allow manual runs from the Actions tab
 on:
   push:
     branches:
@@ -9,34 +9,30 @@ on:
       - master
   workflow_dispatch:
 
-# Minimum read-only permission needed to check out the repository files
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build Android APK v2.0
     runs-on: ubuntu-24.04
 
     steps:
-      # 1. Download your uploaded HTML file and icon.png into the cloud build machine
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Install Node.js 22 (required by Capacitor 7 CLI)
-      - name: Set up Node.js
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      # 3. Install Java JDK 21 (required by Capacitor 7 Android Gradle build)
       - name: Set up Java JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      # 4. Copy index.html (or the first .html file in the repo root) into www/index.html
+      # 1. Copy HTML app into www/index.html
       - name: Prepare web app directory
         run: |
           mkdir -p www
@@ -52,7 +48,98 @@ jobs:
             cp "$HTML_FILE" "www/index.html"
           fi
 
-      # 5. Create Capacitor 7 Android project with safe status/navigation bar margins
+      # 2. Bundle Tailwind CSS & Inter font locally for true 100% offline first launch
+      - name: Bundle CSS and Inter fonts offline
+        run: |
+          mkdir -p www/vendor/fonts /tmp/twbuild
+          (
+            cd /tmp/twbuild
+            npm init -y > /dev/null 2>&1
+            npm install --no-audit --no-fund tailwindcss@3.4.17 @fontsource/inter
+          )
+          cat << 'JS' > /tmp/twbuild/tailwind.config.js
+          module.exports = {
+            darkMode: 'class',
+            content: [process.env.GITHUB_WORKSPACE + '/www/index.html'],
+            theme: {
+              extend: {
+                fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+                colors: {
+                  brand: {
+                    50: '#eef2ff',
+                    100: '#e0e7ff',
+                    200: '#c7d2fe',
+                    500: '#6366f1',
+                    600: '#4f46e5',
+                    700: '#4338ca',
+                    900: '#312e81',
+                  },
+                },
+              },
+            },
+            plugins: [],
+          };
+          JS
+          cat << 'CSS' > /tmp/twbuild/input.css
+          @tailwind base;
+          @tailwind components;
+          @tailwind utilities;
+          CSS
+          if /tmp/twbuild/node_modules/.bin/tailwindcss \
+              -c /tmp/twbuild/tailwind.config.js \
+              -i /tmp/twbuild/input.css \
+              -o www/vendor/tailwind.css \
+              --minify; then
+            echo "Compiled offline tailwind.css successfully."
+          else
+            echo "Tailwind CLI failed, falling back to vendored Play CDN script."
+            curl -fsSL "https://cdn.tailwindcss.com/3.4.17" -o www/vendor/tailwind.js
+          fi
+          for w in 400 500 600 700 800; do
+            if [ -f "/tmp/twbuild/node_modules/@fontsource/inter/files/inter-latin-${w}-normal.woff2" ]; then
+              cp "/tmp/twbuild/node_modules/@fontsource/inter/files/inter-latin-${w}-normal.woff2" "www/vendor/fonts/"
+            fi
+          done
+          cat << 'CSS' > www/vendor/inter.css
+          @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/inter-latin-400-normal.woff2') format('woff2'); }
+          @font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/inter-latin-500-normal.woff2') format('woff2'); }
+          @font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/inter-latin-600-normal.woff2') format('woff2'); }
+          @font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/inter-latin-700-normal.woff2') format('woff2'); }
+          @font-face { font-family: 'Inter'; font-style: normal; font-weight: 800; font-display: swap; src: url('fonts/inter-latin-800-normal.woff2') format('woff2'); }
+          CSS
+          python3 - << 'PY'
+          import re
+          from pathlib import Path
+
+          p = Path("www/index.html")
+          html = p.read_text(encoding="utf-8")
+          close_tag = "</" + "script>"
+          html = re.sub(r'<link[^>]*fonts\.googleapis\.com[^>]*>', '', html, flags=re.I)
+          html = re.sub(r'<link[^>]*fonts\.gstatic\.com[^>]*>', '', html, flags=re.I)
+          if Path("www/vendor/tailwind.css").exists() and Path("www/vendor/tailwind.css").stat().st_size > 1000:
+              html = re.sub(
+                  r'<script[^>]*cdn\.tailwindcss\.com[^>]*>\s*' + close_tag,
+                  '<link rel="stylesheet" href="vendor/inter.css" />\n  <link rel="stylesheet" href="vendor/tailwind.css" />',
+                  html,
+                  flags=re.I,
+              )
+              html = re.sub(
+                  r'<script>\s*tailwind\.config\s*=[\s\S]*?' + close_tag,
+                  '',
+                  html,
+                  count=1,
+              )
+          else:
+              html = re.sub(
+                  r'<script[^>]*cdn\.tailwindcss\.com[^>]*>\s*' + close_tag,
+                  '<link rel="stylesheet" href="vendor/inter.css" />\n  <script src="vendor/tailwind.js">' + close_tag,
+                  html,
+                  flags=re.I,
+              )
+          p.write_text(html, encoding="utf-8")
+          PY
+
+      # 3. Initialize Capacitor 7 Android project
       - name: Initialize Capacitor Android project
         run: |
           npm init -y > /dev/null
@@ -70,7 +157,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      # 6. Configure local.properties and ensure Android API 35 SDK & build-tools are installed
+      # 4. Ensure Android API 35 SDK & build-tools are ready
       - name: Configure Android SDK
         run: |
           ANDROID_SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -85,37 +172,1142 @@ jobs:
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1
             set -e
             NEED_SDK=0
-            if [ ! -d "$ANDROID_SDK/platforms/android-35" ]; then
-              NEED_SDK=1
-            fi
-            if [ ! -d "$ANDROID_SDK/build-tools/35.0.0" ]; then
-              NEED_SDK=1
-            fi
+            [ ! -d "$ANDROID_SDK/platforms/android-35" ] && NEED_SDK=1
+            [ ! -d "$ANDROID_SDK/build-tools/35.0.0" ] && NEED_SDK=1
             if [ "$NEED_SDK" -eq 1 ]; then
               "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
             fi
           fi
 
-      # 7. Lock the main activity orientation to Portrait mode
-      - name: Lock orientation to Portrait
+      # 5. Inject Native Home Screen Widget, Smart Notification Alarms, File Share Bridge & Portrait Lock
+      - name: Inject native Android widget, alerts & bridge
         run: |
           python3 - << 'PY'
           import re
           from pathlib import Path
 
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          text = manifest.read_text(encoding="utf-8")
+          res = Path("android/app/src/main/res")
+          java_dir = Path("android/app/src/main/java/com/iiitk/track85")
+          for d in [res / "drawable", res / "layout", res / "xml", java_dir]:
+              d.mkdir(parents=True, exist_ok=True)
+
+          # --- Drawables ---
+          (res / "drawable/widget_bg_dark.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+              '    <solid android:color="#0F172A"/>\n'
+              '    <corners android:radius="18dp"/>\n'
+              '    <stroke android:width="1dp" android:color="#334155"/>\n'
+              '</shape>\n', encoding="utf-8")
+          (res / "drawable/widget_bg_light.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+              '    <solid android:color="#FFFFFF"/>\n'
+              '    <corners android:radius="18dp"/>\n'
+              '    <stroke android:width="1dp" android:color="#E2E8F0"/>\n'
+              '</shape>\n', encoding="utf-8")
+          (res / "drawable/widget_btn_dark.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+              '    <solid android:color="#1E293B"/>\n'
+              '    <corners android:radius="8dp"/>\n'
+              '</shape>\n', encoding="utf-8")
+          (res / "drawable/widget_btn_light.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+              '    <solid android:color="#F1F5F9"/>\n'
+              '    <corners android:radius="8dp"/>\n'
+              '</shape>\n', encoding="utf-8")
+          (res / "drawable/widget_row_dark.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+              '    <solid android:color="#1E293B"/>\n'
+              '    <corners android:radius="10dp"/>\n'
+              '</shape>\n', encoding="utf-8")
+          (res / "drawable/widget_row_light.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+              '    <solid android:color="#F8FAFC"/>\n'
+              '    <corners android:radius="10dp"/>\n'
+              '</shape>\n', encoding="utf-8")
+          (res / "drawable/ic_stat_track85.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+              '    android:width="24dp" android:height="24dp"\n'
+              '    android:viewportWidth="24" android:viewportHeight="24">\n'
+              '    <path android:fillColor="#FFFFFF"\n'
+              '        android:pathData="M19,4h-1V2h-2v2H8V2H6v2H5C3.89,4 3.01,4.9 3.01,6L3,20c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM19,20H5V10h14v10zM10.5,17.5l-3,-3l1.41,-1.41L10.5,14.67l4.59,-4.59L16.5,11.5l-6,6z"/>\n'
+              '</vector>\n', encoding="utf-8")
+
+          # --- XML Configs ---
+          (res / "xml/track85_file_paths.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <cache-path name="track85_backups" path="backups/"/>\n'
+              '</paths>\n', encoding="utf-8")
+          (res / "xml/timetable_widget_info.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"\n'
+              '    android:minWidth="250dp"\n'
+              '    android:minHeight="140dp"\n'
+              '    android:targetCellWidth="4"\n'
+              '    android:targetCellHeight="3"\n'
+              '    android:resizeMode="horizontal|vertical"\n'
+              '    android:updatePeriodMillis="1800000"\n'
+              '    android:widgetCategory="home_screen"\n'
+              '    android:initialLayout="@layout/widget_timetable"/>\n', encoding="utf-8")
+
+          # --- Widget Layouts (Strictly RemoteViews-safe tags only: no <View>) ---
+          (res / "layout/widget_timetable.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"\n'
+              '    android:id="@+id/widget_root"\n'
+              '    android:layout_width="match_parent"\n'
+              '    android:layout_height="match_parent"\n'
+              '    android:background="@drawable/widget_bg_dark"\n'
+              '    android:orientation="vertical"\n'
+              '    android:padding="12dp">\n'
+              '    <LinearLayout\n'
+              '        android:layout_width="match_parent"\n'
+              '        android:layout_height="wrap_content"\n'
+              '        android:gravity="center_vertical"\n'
+              '        android:orientation="horizontal">\n'
+              '        <TextView\n'
+              '            android:id="@+id/widget_title"\n'
+              '            android:layout_width="0dp"\n'
+              '            android:layout_height="wrap_content"\n'
+              '            android:layout_weight="1"\n'
+              '            android:ellipsize="end"\n'
+              '            android:singleLine="true"\n'
+              '            android:text="Track 85"\n'
+              '            android:textColor="#F8FAFC"\n'
+              '            android:textSize="14sp"\n'
+              '            android:textStyle="bold"/>\n'
+              '        <TextView\n'
+              '            android:id="@+id/widget_btn_prev"\n'
+              '            android:layout_width="28dp"\n'
+              '            android:layout_height="26dp"\n'
+              '            android:background="@drawable/widget_btn_dark"\n'
+              '            android:gravity="center"\n'
+              '            android:text="‹"\n'
+              '            android:textColor="#E2E8F0"\n'
+              '            android:textSize="15sp"\n'
+              '            android:textStyle="bold"/>\n'
+              '        <TextView\n'
+              '            android:id="@+id/widget_btn_today"\n'
+              '            android:layout_width="wrap_content"\n'
+              '            android:layout_height="26dp"\n'
+              '            android:layout_marginStart="4dp"\n'
+              '            android:layout_marginEnd="4dp"\n'
+              '            android:background="@drawable/widget_btn_dark"\n'
+              '            android:gravity="center"\n'
+              '            android:paddingStart="8dp"\n'
+              '            android:paddingEnd="8dp"\n'
+              '            android:text="Today"\n'
+              '            android:textColor="#A5B4FC"\n'
+              '            android:textSize="11sp"\n'
+              '            android:textStyle="bold"/>\n'
+              '        <TextView\n'
+              '            android:id="@+id/widget_btn_next"\n'
+              '            android:layout_width="28dp"\n'
+              '            android:layout_height="26dp"\n'
+              '            android:background="@drawable/widget_btn_dark"\n'
+              '            android:gravity="center"\n'
+              '            android:text="›"\n'
+              '            android:textColor="#E2E8F0"\n'
+              '            android:textSize="15sp"\n'
+              '            android:textStyle="bold"/>\n'
+              '        <TextView\n'
+              '            android:id="@+id/widget_btn_refresh"\n'
+              '            android:layout_width="28dp"\n'
+              '            android:layout_height="26dp"\n'
+              '            android:layout_marginStart="4dp"\n'
+              '            android:background="@drawable/widget_btn_dark"\n'
+              '            android:gravity="center"\n'
+              '            android:text="↻"\n'
+              '            android:textColor="#E2E8F0"\n'
+              '            android:textSize="13sp"\n'
+              '            android:textStyle="bold"/>\n'
+              '    </LinearLayout>\n'
+              '    <TextView\n'
+              '        android:id="@+id/widget_subtitle"\n'
+              '        android:layout_width="match_parent"\n'
+              '        android:layout_height="wrap_content"\n'
+              '        android:layout_marginTop="4dp"\n'
+              '        android:layout_marginBottom="8dp"\n'
+              '        android:ellipsize="end"\n'
+              '        android:singleLine="true"\n'
+              '        android:text="Open app to sync schedule"\n'
+              '        android:textColor="#94A3B8"\n'
+              '        android:textSize="11sp"/>\n'
+              '    <ListView\n'
+              '        android:id="@+id/widget_list"\n'
+              '        android:layout_width="match_parent"\n'
+              '        android:layout_height="0dp"\n'
+              '        android:layout_weight="1"\n'
+              '        android:divider="@null"\n'
+              '        android:dividerHeight="5dp"/>\n'
+              '    <TextView\n'
+              '        android:id="@+id/widget_empty"\n'
+              '        android:layout_width="match_parent"\n'
+              '        android:layout_height="wrap_content"\n'
+              '        android:gravity="center"\n'
+              '        android:paddingTop="18dp"\n'
+              '        android:paddingBottom="18dp"\n'
+              '        android:text="No classes scheduled"\n'
+              '        android:textColor="#94A3B8"\n'
+              '        android:textSize="12sp"\n'
+              '        android:visibility="gone"/>\n'
+              '</LinearLayout>\n', encoding="utf-8")
+
+          (res / "layout/widget_timetable_row.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"\n'
+              '    android:id="@+id/row_root"\n'
+              '    android:layout_width="match_parent"\n'
+              '    android:layout_height="wrap_content"\n'
+              '    android:background="@drawable/widget_row_dark"\n'
+              '    android:gravity="center_vertical"\n'
+              '    android:orientation="horizontal"\n'
+              '    android:paddingStart="6dp"\n'
+              '    android:paddingTop="6dp"\n'
+              '    android:paddingEnd="8dp"\n'
+              '    android:paddingBottom="6dp">\n'
+              '    <ImageView\n'
+              '        android:id="@+id/row_color_bar"\n'
+              '        android:layout_width="4dp"\n'
+              '        android:layout_height="30dp"\n'
+              '        android:contentDescription="@null"\n'
+              '        android:background="#4F46E5"/>\n'
+              '    <LinearLayout\n'
+              '        android:layout_width="0dp"\n'
+              '        android:layout_height="wrap_content"\n'
+              '        android:layout_weight="1"\n'
+              '        android:orientation="vertical"\n'
+              '        android:paddingStart="8dp"\n'
+              '        android:paddingEnd="6dp">\n'
+              '        <TextView\n'
+              '            android:id="@+id/row_subject"\n'
+              '            android:layout_width="match_parent"\n'
+              '            android:layout_height="wrap_content"\n'
+              '            android:ellipsize="end"\n'
+              '            android:singleLine="true"\n'
+              '            android:text="Subject"\n'
+              '            android:textColor="#F8FAFC"\n'
+              '            android:textSize="12sp"\n'
+              '            android:textStyle="bold"/>\n'
+              '        <TextView\n'
+              '            android:id="@+id/row_meta"\n'
+              '            android:layout_width="match_parent"\n'
+              '            android:layout_height="wrap_content"\n'
+              '            android:ellipsize="end"\n'
+              '            android:singleLine="true"\n'
+              '            android:text="9:00 AM"\n'
+              '            android:textColor="#94A3B8"\n'
+              '            android:textSize="10sp"/>\n'
+              '    </LinearLayout>\n'
+              '    <TextView\n'
+              '        android:id="@+id/row_pct"\n'
+              '        android:layout_width="wrap_content"\n'
+              '        android:layout_height="wrap_content"\n'
+              '        android:text="—"\n'
+              '        android:textColor="#34D399"\n'
+              '        android:textSize="11sp"\n'
+              '        android:textStyle="bold"/>\n'
+              '</LinearLayout>\n', encoding="utf-8")
+
+          # --- Java: Track85Helper.java ---
+          (java_dir / "Track85Helper.java").write_text(r'''package com.iiitk.track85;
+
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.content.res.Configuration;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.text.SimpleDateFormat;
+          import java.util.ArrayList;
+          import java.util.Calendar;
+          import java.util.Collections;
+          import java.util.Comparator;
+          import java.util.HashSet;
+          import java.util.Iterator;
+          import java.util.List;
+          import java.util.Locale;
+          import java.util.Set;
+
+          public class Track85Helper {
+              public static final String PREFS_NAME = "track85_prefs";
+              public static final String KEY_STATE = "app_state";
+              public static final String KEY_DAY_OFFSET = "widget_day_offset";
+              public static final String KEY_ALARM_IDS = "scheduled_alarm_ids";
+              public static final String CHANNEL_ID = "track85_reminders";
+
+              public static SharedPreferences prefs(Context ctx) {
+                  return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+              }
+
+              public static JSONObject loadRoot(Context ctx) {
+                  try {
+                      String raw = prefs(ctx).getString(KEY_STATE, "");
+                      if (raw == null || raw.isEmpty()) return null;
+                      return new JSONObject(raw);
+                  } catch (Exception e) {
+                      return null;
+                  }
+              }
+
+              public static boolean isDarkTheme(Context ctx, JSONObject root) {
+                  String theme = root != null ? root.optString("theme", "system") : "system";
+                  if ("dark".equals(theme)) return true;
+                  if ("light".equals(theme)) return false;
+                  int night = ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+                  return night == Configuration.UI_MODE_NIGHT_YES;
+              }
+
+              public static String formatDateISO(Calendar cal) {
+                  return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.getTime());
+              }
+
+              public static Calendar parseDateISO(String iso) {
+                  Calendar cal = Calendar.getInstance();
+                  try {
+                      String[] parts = iso.split("-");
+                      cal.set(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]) - 1, Integer.parseInt(parts[2]), 0, 0, 0);
+                      cal.set(Calendar.MILLISECOND, 0);
+                  } catch (Exception ignored) {}
+                  return cal;
+              }
+
+              public static String friendlyDate(String dateISO, int offset) {
+                  Calendar cal = parseDateISO(dateISO);
+                  String shortDate = new SimpleDateFormat("EEE, d MMM", Locale.US).format(cal.getTime());
+                  if (offset == 0) return "Today • " + shortDate;
+                  if (offset == 1) return "Tomorrow • " + shortDate;
+                  if (offset == -1) return "Yesterday • " + shortDate;
+                  return shortDate;
+              }
+
+              public static String dayShortLabel(int offset) {
+                  if (offset == 0) return "Today";
+                  if (offset == 1) return "Tmrw";
+                  if (offset == -1) return "Yest";
+                  Calendar cal = Calendar.getInstance();
+                  cal.add(Calendar.DAY_OF_YEAR, offset);
+                  return new SimpleDateFormat("d MMM", Locale.US).format(cal.getTime());
+              }
+
+              public static String formatTime12h(String t24) {
+                  if (t24 == null || !t24.contains(":")) return "";
+                  try {
+                      String[] p = t24.split(":");
+                      int h = Integer.parseInt(p[0]);
+                      String m = p[1];
+                      String ampm = h >= 12 ? "PM" : "AM";
+                      h = h % 12;
+                      if (h == 0) h = 12;
+                      return h + ":" + m + " " + ampm;
+                  } catch (Exception e) {
+                      return t24;
+                  }
+              }
+
+              public static JSONObject findSubject(JSONObject data, String subjectId) {
+                  if (data == null || subjectId == null) return null;
+                  JSONArray subs = data.optJSONArray("subjects");
+                  if (subs == null) return null;
+                  for (int i = 0; i < subs.length(); i++) {
+                      JSONObject s = subs.optJSONObject(i);
+                      if (s != null && subjectId.equals(s.optString("id"))) return s;
+                  }
+                  return null;
+              }
+
+              public static int jsWeekdayFromCal(Calendar cal) {
+                  int dow = cal.get(Calendar.DAY_OF_WEEK); // Sun=1, Mon=2..Sat=7
+                  return dow == Calendar.SUNDAY ? 0 : (dow - 1);
+              }
+
+              public static String weekdayFullName(int jsDay) {
+                  String[] names = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+                  return (jsDay >= 0 && jsDay < 7) ? names[jsDay] : "Day";
+              }
+
+              public static List<JSONObject> getClassesForDate(JSONObject data, String dateISO) {
+                  List<JSONObject> out = new ArrayList<>();
+                  if (data == null) return out;
+                  try {
+                      JSONArray extras = data.optJSONArray("extraClasses");
+                      if (extras != null) {
+                          for (int i = 0; i < extras.length(); i++) {
+                              JSONObject ex = extras.optJSONObject(i);
+                              if (ex != null && dateISO.equals(ex.optString("date"))) {
+                                  JSONObject copy = new JSONObject(ex.toString());
+                                  copy.put("isExtra", true);
+                                  copy.put("isOverride", false);
+                                  out.add(copy);
+                              }
+                          }
+                      }
+
+                      JSONObject holidays = data.optJSONObject("holidays");
+                      if (holidays != null && holidays.has(dateISO)) {
+                          sortSlots(out);
+                          return out;
+                      }
+
+                      int effectiveDay = jsWeekdayFromCal(parseDateISO(dateISO));
+                      JSONObject swaps = data.optJSONObject("daySwaps");
+                      if (swaps != null && swaps.has(dateISO)) {
+                          JSONObject sw = swaps.optJSONObject(dateISO);
+                          if (sw != null) effectiveDay = sw.optInt("useDay", effectiveDay);
+                      }
+
+                      Set<String> movedAway = new HashSet<>();
+                      JSONArray overrides = data.optJSONArray("overrides");
+                      if (overrides != null) {
+                          for (int i = 0; i < overrides.length(); i++) {
+                              JSONObject ov = overrides.optJSONObject(i);
+                              if (ov == null) continue;
+                              if (dateISO.equals(ov.optString("sourceDate"))) {
+                                  movedAway.add(ov.optString("originalSlotId"));
+                              }
+                              if (dateISO.equals(ov.optString("targetDate"))) {
+                                  JSONObject copy = new JSONObject(ov.toString());
+                                  copy.put("isOverride", true);
+                                  copy.put("isExtra", false);
+                                  out.add(copy);
+                              }
+                          }
+                      }
+
+                      JSONArray timetable = data.optJSONArray("timetable");
+                      if (timetable != null) {
+                          for (int i = 0; i < timetable.length(); i++) {
+                              JSONObject slot = timetable.optJSONObject(i);
+                              if (slot == null) continue;
+                              if (slot.optInt("day", -1) == effectiveDay && !movedAway.contains(slot.optString("id"))) {
+                                  JSONObject copy = new JSONObject(slot.toString());
+                                  copy.put("isOverride", false);
+                                  copy.put("isExtra", false);
+                                  out.add(copy);
+                              }
+                          }
+                      }
+                  } catch (Exception ignored) {}
+                  sortSlots(out);
+                  return out;
+              }
+
+              private static void sortSlots(List<JSONObject> list) {
+                  Collections.sort(list, new Comparator<JSONObject>() {
+                      @Override
+                      public int compare(JSONObject a, JSONObject b) {
+                          return a.optString("startTime", "").compareTo(b.optString("startTime", ""));
+                      }
+                  });
+              }
+
+              public static double[] getSubjectAttendance(JSONObject data, String subjectId) {
+                  JSONObject sub = findSubject(data, subjectId);
+                  if (sub == null) return new double[]{0, 0, 100, 1};
+                  int att = sub.optInt("initAttended", 0);
+                  int tot = sub.optInt("initTotal", 0);
+                  JSONObject attendance = data.optJSONObject("attendance");
+                  JSONObject holidays = data.optJSONObject("holidays");
+                  if (attendance != null) {
+                      Iterator<String> it = attendance.keys();
+                      while (it.hasNext()) {
+                          JSONObject rec = attendance.optJSONObject(it.next());
+                          if (rec == null || !subjectId.equals(rec.optString("subjectId"))) continue;
+                          if (holidays != null && holidays.has(rec.optString("date"))) continue;
+                          int w = Math.max(1, rec.optInt("weight", 1));
+                          String status = rec.optString("status");
+                          if ("present".equals(status)) {
+                              att += w;
+                              tot += w;
+                          } else if ("absent".equals(status)) {
+                              tot += w;
+                          }
+                      }
+                  }
+                  if (tot <= 0) return new double[]{0, 0, 100, 1};
+                  return new double[]{att, tot, (att * 100.0) / tot, 0};
+              }
+
+              public static int getUnmarkedCountForDate(JSONObject data, String dateISO) {
+                  List<JSONObject> slots = getClassesForDate(data, dateISO);
+                  JSONObject attendance = data.optJSONObject("attendance");
+                  int unmarked = 0;
+                  for (JSONObject slot : slots) {
+                      String key = dateISO + "__" + slot.optString("id");
+                      if (attendance == null || !attendance.has(key)) unmarked++;
+                  }
+                  return unmarked;
+              }
+          }
+          '''.replace("\n          ", "\n").lstrip(), encoding="utf-8")
+
+          # --- Java: TimetableWidgetService.java ---
+          (java_dir / "TimetableWidgetService.java").write_text(r'''package com.iiitk.track85;
+
+          import android.content.Context;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.widget.RemoteViews;
+          import android.widget.RemoteViewsService;
+          import org.json.JSONObject;
+          import java.util.ArrayList;
+          import java.util.Calendar;
+          import java.util.List;
+          import java.util.Locale;
+
+          public class TimetableWidgetService extends RemoteViewsService {
+              @Override
+              public RemoteViewsFactory onGetViewFactory(Intent intent) {
+                  return new TimetableFactory(getApplicationContext());
+              }
+
+              static class TimetableFactory implements RemoteViewsFactory {
+                  private final Context ctx;
+                  private JSONObject data;
+                  private boolean isDark = true;
+                  private List<JSONObject> rows = new ArrayList<>();
+
+                  TimetableFactory(Context ctx) {
+                      this.ctx = ctx;
+                  }
+
+                  @Override public void onCreate() {}
+
+                  @Override
+                  public void onDataSetChanged() {
+                      JSONObject root = Track85Helper.loadRoot(ctx);
+                      isDark = Track85Helper.isDarkTheme(ctx, root);
+                      data = root != null ? root.optJSONObject("data") : null;
+                      int offset = Track85Helper.prefs(ctx).getInt(Track85Helper.KEY_DAY_OFFSET, 0);
+                      Calendar cal = Calendar.getInstance();
+                      cal.add(Calendar.DAY_OF_YEAR, offset);
+                      rows = data != null ? Track85Helper.getClassesForDate(data, Track85Helper.formatDateISO(cal)) : new ArrayList<JSONObject>();
+                  }
+
+                  @Override public void onDestroy() { rows.clear(); }
+                  @Override public int getCount() { return rows.size(); }
+
+                  @Override
+                  public RemoteViews getViewAt(int position) {
+                      RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_timetable_row);
+                      if (position < 0 || position >= rows.size() || data == null) return rv;
+
+                      JSONObject slot = rows.get(position);
+                      JSONObject sub = Track85Helper.findSubject(data, slot.optString("subjectId"));
+                      String name = sub != null ? sub.optString("name", "Class") : "Class";
+                      String code = sub != null ? sub.optString("code", "") : "";
+                      int weight = Math.max(1, slot.optInt("weight", 1));
+                      String room = slot.optString("room", "");
+                      String timeStr = Track85Helper.formatTime12h(slot.optString("startTime")) + "–" + Track85Helper.formatTime12h(slot.optString("endTime"));
+
+                      String title = name;
+                      if (weight > 1) title = title + " (×" + weight + ")";
+                      String meta = timeStr;
+                      if (!room.isEmpty()) meta = meta + " • " + room;
+                      else if (!code.isEmpty()) meta = meta + " • " + code;
+                      if (slot.optBoolean("isExtra", false)) meta = meta + " • Extra";
+                      else if (slot.optBoolean("isOverride", false)) meta = meta + " • Changed";
+
+                      double[] st = Track85Helper.getSubjectAttendance(data, slot.optString("subjectId"));
+                      boolean empty = st[3] > 0.5;
+                      double pct = st[2];
+                      String pctText = empty ? "—" : String.format(Locale.US, "%.0f%%", pct);
+
+                      rv.setInt(R.id.row_root, "setBackgroundResource", isDark ? R.drawable.widget_row_dark : R.drawable.widget_row_light);
+                      rv.setTextViewText(R.id.row_subject, title);
+                      rv.setTextViewText(R.id.row_meta, meta);
+                      rv.setTextViewText(R.id.row_pct, pctText);
+                      rv.setTextColor(R.id.row_subject, Color.parseColor(isDark ? "#F8FAFC" : "#0F172A"));
+                      rv.setTextColor(R.id.row_meta, Color.parseColor(isDark ? "#94A3B8" : "#64748B"));
+                      if (empty) {
+                          rv.setTextColor(R.id.row_pct, Color.parseColor(isDark ? "#64748B" : "#94A3B8"));
+                      } else if (pct >= 85.0) {
+                          rv.setTextColor(R.id.row_pct, Color.parseColor(isDark ? "#34D399" : "#059669"));
+                      } else {
+                          rv.setTextColor(R.id.row_pct, Color.parseColor(isDark ? "#FB7185" : "#E11D48"));
+                      }
+
+                      int barColor = Color.parseColor("#4F46E5");
+                      try {
+                          if (sub != null && !sub.optString("color", "").isEmpty()) {
+                              barColor = Color.parseColor(sub.optString("color"));
+                          }
+                      } catch (Exception ignored) {}
+                      rv.setInt(R.id.row_color_bar, "setBackgroundColor", barColor);
+
+                      rv.setOnClickFillInIntent(R.id.row_root, new Intent());
+                      return rv;
+                  }
+
+                  @Override public RemoteViews getLoadingView() { return null; }
+                  @Override public int getViewTypeCount() { return 1; }
+                  @Override public long getItemId(int position) { return position; }
+                  @Override public boolean hasStableIds() { return false; }
+              }
+          }
+          '''.replace("\n          ", "\n").lstrip(), encoding="utf-8")
+
+          # --- Java: TimetableWidgetProvider.java ---
+          (java_dir / "TimetableWidgetProvider.java").write_text(r'''package com.iiitk.track85;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.widget.RemoteViews;
+          import org.json.JSONObject;
+          import java.util.Calendar;
+          import java.util.List;
+
+          public class TimetableWidgetProvider extends AppWidgetProvider {
+              public static final String ACTION_PREV = "com.iiitk.track85.WIDGET_PREV";
+              public static final String ACTION_NEXT = "com.iiitk.track85.WIDGET_NEXT";
+              public static final String ACTION_TODAY = "com.iiitk.track85.WIDGET_TODAY";
+              public static final String ACTION_REFRESH = "com.iiitk.track85.WIDGET_REFRESH";
+
+              @Override
+              public void onUpdate(Context context, AppWidgetManager manager, int[] appWidgetIds) {
+                  for (int id : appWidgetIds) {
+                      updateSingleWidget(context, manager, id);
+                  }
+              }
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  super.onReceive(context, intent);
+                  String action = intent != null ? intent.getAction() : "";
+                  if (ACTION_PREV.equals(action)) {
+                      int off = Track85Helper.prefs(context).getInt(Track85Helper.KEY_DAY_OFFSET, 0);
+                      Track85Helper.prefs(context).edit().putInt(Track85Helper.KEY_DAY_OFFSET, off - 1).apply();
+                      updateAllWidgets(context);
+                  } else if (ACTION_NEXT.equals(action)) {
+                      int off = Track85Helper.prefs(context).getInt(Track85Helper.KEY_DAY_OFFSET, 0);
+                      Track85Helper.prefs(context).edit().putInt(Track85Helper.KEY_DAY_OFFSET, off + 1).apply();
+                      updateAllWidgets(context);
+                  } else if (ACTION_TODAY.equals(action)) {
+                      Track85Helper.prefs(context).edit().putInt(Track85Helper.KEY_DAY_OFFSET, 0).apply();
+                      updateAllWidgets(context);
+                  } else if (ACTION_REFRESH.equals(action)) {
+                      updateAllWidgets(context);
+                  }
+              }
+
+              public static void updateAllWidgets(Context context) {
+                  AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                  int[] ids = manager.getAppWidgetIds(new ComponentName(context, TimetableWidgetProvider.class));
+                  for (int id : ids) {
+                      updateSingleWidget(context, manager, id);
+                  }
+              }
+
+              private static PendingIntent actionIntent(Context ctx, String action, int reqCode) {
+                  Intent i = new Intent(ctx, TimetableWidgetProvider.class);
+                  i.setAction(action);
+                  return PendingIntent.getBroadcast(ctx, reqCode, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+              }
+
+              private static void updateSingleWidget(Context ctx, AppWidgetManager manager, int widgetId) {
+                  JSONObject root = Track85Helper.loadRoot(ctx);
+                  boolean isDark = Track85Helper.isDarkTheme(ctx, root);
+                  JSONObject data = root != null ? root.optJSONObject("data") : null;
+                  int offset = Track85Helper.prefs(ctx).getInt(Track85Helper.KEY_DAY_OFFSET, 0);
+
+                  Calendar cal = Calendar.getInstance();
+                  cal.add(Calendar.DAY_OF_YEAR, offset);
+                  String dateISO = Track85Helper.formatDateISO(cal);
+
+                  RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_timetable);
+                  rv.setInt(R.id.widget_root, "setBackgroundResource", isDark ? R.drawable.widget_bg_dark : R.drawable.widget_bg_light);
+                  int btnRes = isDark ? R.drawable.widget_btn_dark : R.drawable.widget_btn_light;
+                  rv.setInt(R.id.widget_btn_prev, "setBackgroundResource", btnRes);
+                  rv.setInt(R.id.widget_btn_today, "setBackgroundResource", btnRes);
+                  rv.setInt(R.id.widget_btn_next, "setBackgroundResource", btnRes);
+                  rv.setInt(R.id.widget_btn_refresh, "setBackgroundResource", btnRes);
+                  rv.setTextColor(R.id.widget_title, Color.parseColor(isDark ? "#F8FAFC" : "#0F172A"));
+                  rv.setTextColor(R.id.widget_subtitle, Color.parseColor(isDark ? "#94A3B8" : "#64748B"));
+                  rv.setTextColor(R.id.widget_btn_prev, Color.parseColor(isDark ? "#E2E8F0" : "#334155"));
+                  rv.setTextColor(R.id.widget_btn_next, Color.parseColor(isDark ? "#E2E8F0" : "#334155"));
+                  rv.setTextColor(R.id.widget_btn_refresh, Color.parseColor(isDark ? "#E2E8F0" : "#334155"));
+                  rv.setTextColor(R.id.widget_btn_today, Color.parseColor(isDark ? "#A5B4FC" : "#4F46E5"));
+                  rv.setTextColor(R.id.widget_empty, Color.parseColor(isDark ? "#94A3B8" : "#64748B"));
+                  rv.setTextViewText(R.id.widget_btn_today, Track85Helper.dayShortLabel(offset));
+
+                  String subtitle = Track85Helper.friendlyDate(dateISO, offset);
+                  if (data == null) {
+                      subtitle = "Open Track 85 once to sync";
+                  } else {
+                      List<JSONObject> classes = Track85Helper.getClassesForDate(data, dateISO);
+                      JSONObject holidays = data.optJSONObject("holidays");
+                      JSONObject swaps = data.optJSONObject("daySwaps");
+                      if (holidays != null && holidays.has(dateISO)) {
+                          subtitle = subtitle + " • Holiday: " + holidays.optString(dateISO, "Break");
+                      } else if (swaps != null && swaps.has(dateISO)) {
+                          JSONObject sw = swaps.optJSONObject(dateISO);
+                          int d = sw != null ? sw.optInt("useDay", 1) : 1;
+                          subtitle = subtitle + " • " + Track85Helper.weekdayFullName(d) + " TT";
+                      } else {
+                          subtitle = subtitle + " • " + classes.size() + (classes.size() == 1 ? " class" : " classes");
+                      }
+                  }
+                  rv.setTextViewText(R.id.widget_subtitle, subtitle);
+
+                  Intent launch = new Intent(ctx, MainActivity.class);
+                  launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  PendingIntent launchPi = PendingIntent.getActivity(ctx, 10, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  rv.setOnClickPendingIntent(R.id.widget_title, launchPi);
+                  rv.setOnClickPendingIntent(R.id.widget_subtitle, launchPi);
+                  rv.setPendingIntentTemplate(R.id.widget_list, launchPi);
+
+                  rv.setOnClickPendingIntent(R.id.widget_btn_prev, actionIntent(ctx, ACTION_PREV, 11));
+                  rv.setOnClickPendingIntent(R.id.widget_btn_today, actionIntent(ctx, ACTION_TODAY, 12));
+                  rv.setOnClickPendingIntent(R.id.widget_btn_next, actionIntent(ctx, ACTION_NEXT, 13));
+                  rv.setOnClickPendingIntent(R.id.widget_btn_refresh, actionIntent(ctx, ACTION_REFRESH, 14));
+
+                  Intent svc = new Intent(ctx, TimetableWidgetService.class);
+                  svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+                  svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
+                  rv.setRemoteAdapter(R.id.widget_list, svc);
+                  rv.setEmptyView(R.id.widget_list, R.id.widget_empty);
+
+                  manager.updateAppWidget(widgetId, rv);
+                  manager.notifyAppWidgetViewDataChanged(widgetId, R.id.widget_list);
+              }
+          }
+          '''.replace("\n          ", "\n").lstrip(), encoding="utf-8")
+
+          # --- Java: Track85AlarmReceiver.java ---
+          (java_dir / "Track85AlarmReceiver.java").write_text(r'''package com.iiitk.track85;
+
+          import android.app.AlarmManager;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.os.Build;
+          import androidx.core.app.NotificationCompat;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.util.Calendar;
+          import java.util.HashSet;
+          import java.util.List;
+          import java.util.Set;
+
+          public class Track85AlarmReceiver extends BroadcastReceiver {
+              public static final String ACTION_EVENING = "com.iiitk.track85.ALARM_EVENING";
+              public static final String ACTION_PRECLASS = "com.iiitk.track85.ALARM_PRECLASS";
+              public static final String ACTION_TASK = "com.iiitk.track85.ALARM_TASK";
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  String action = intent != null ? intent.getAction() : "";
+                  if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
+                      scheduleAllAlarms(context);
+                      return;
+                  }
+                  if (ACTION_EVENING.equals(action)) {
+                      JSONObject root = Track85Helper.loadRoot(context);
+                      JSONObject data = root != null ? root.optJSONObject("data") : null;
+                      if (data != null) {
+                          String today = Track85Helper.formatDateISO(Calendar.getInstance());
+                          int unmarked = Track85Helper.getUnmarkedCountForDate(data, today);
+                          if (unmarked > 0) {
+                              postNotification(context, 4001, "Attendance Reminder",
+                                  unmarked + (unmarked == 1 ? " class today is still unmarked." : " classes today are still unmarked.") + " Tap to update Track 85.");
+                          }
+                      }
+                      scheduleAllAlarms(context);
+                  } else if (ACTION_PRECLASS.equals(action)) {
+                      String title = intent.getStringExtra("title");
+                      String body = intent.getStringExtra("body");
+                      int id = intent.getIntExtra("nid", 5000);
+                      postNotification(context, id, title != null ? title : "Upcoming Class", body != null ? body : "Starts soon");
+                  } else if (ACTION_TASK.equals(action)) {
+                      String title = intent.getStringExtra("title");
+                      String body = intent.getStringExtra("body");
+                      int id = intent.getIntExtra("nid", 6000);
+                      postNotification(context, id, title != null ? title : "Deadline Alert", body != null ? body : "Due soon");
+                  }
+              }
+
+              public static void ensureChannel(Context ctx) {
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm != null) {
+                          NotificationChannel ch = new NotificationChannel(
+                              Track85Helper.CHANNEL_ID, "Track 85 Reminders", NotificationManager.IMPORTANCE_DEFAULT);
+                          ch.setDescription("Daily attendance, upcoming class, and deadline reminders");
+                          nm.createNotificationChannel(ch);
+                      }
+                  }
+              }
+
+              public static void postNotification(Context ctx, int id, String title, String text) {
+                  ensureChannel(ctx);
+                  try {
+                      NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm == null) return;
+                      Intent launch = new Intent(ctx, MainActivity.class);
+                      launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                      PendingIntent pi = PendingIntent.getActivity(ctx, id, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, Track85Helper.CHANNEL_ID)
+                          .setSmallIcon(R.drawable.ic_stat_track85)
+                          .setContentTitle(title)
+                          .setContentText(text)
+                          .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                          .setAutoCancel(true)
+                          .setContentIntent(pi);
+                      nm.notify(id, b.build());
+                  } catch (SecurityException ignored) {
+                  } catch (Exception ignored) {}
+              }
+
+              public static void sendTestNotification(Context ctx) {
+                  postNotification(ctx, 9999, "Track 85 Alerts Working!", "Your attendance and deadline reminders are ready.");
+              }
+
+              private static void safeSchedule(AlarmManager am, long triggerMs, PendingIntent pi) {
+                  try {
+                      if (Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms()) {
+                          am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+                      } else if (Build.VERSION.SDK_INT >= 23) {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+                      } else {
+                          am.set(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+                      }
+                  } catch (Exception ignored) {}
+              }
+
+              public static void scheduleAllAlarms(Context ctx) {
+                  AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                  if (am == null) return;
+
+                  // Cancel previously scheduled alarms
+                  Set<String> oldIds = Track85Helper.prefs(ctx).getStringSet(Track85Helper.KEY_ALARM_IDS, new HashSet<String>());
+                  for (String sid : oldIds) {
+                      try {
+                          int code = Integer.parseInt(sid);
+                          Intent i = new Intent(ctx, Track85AlarmReceiver.class);
+                          String act = code == 4001 ? ACTION_EVENING : (code < 6000 ? ACTION_PRECLASS : ACTION_TASK);
+                          i.setAction(act);
+                          PendingIntent pi = PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+                          if (pi != null) am.cancel(pi);
+                      } catch (Exception ignored) {}
+                  }
+
+                  JSONObject root = Track85Helper.loadRoot(ctx);
+                  JSONObject data = root != null ? root.optJSONObject("data") : null;
+                  if (data == null) return;
+                  JSONObject settings = data.optJSONObject("settings");
+                  JSONObject notif = settings != null ? settings.optJSONObject("notifications") : null;
+                  if (notif == null) return;
+
+                  Set<String> newIds = new HashSet<>();
+                  long now = System.currentTimeMillis();
+
+                  // 1. Daily evening unmarked reminder
+                  if (notif.optBoolean("eveningEnabled", true)) {
+                      String t = notif.optString("eveningTime", "20:30");
+                      String[] p = t.split(":");
+                      Calendar cal = Calendar.getInstance();
+                      try {
+                          cal.set(Calendar.HOUR_OF_DAY, Integer.parseInt(p[0]));
+                          cal.set(Calendar.MINUTE, Integer.parseInt(p[1]));
+                          cal.set(Calendar.SECOND, 0);
+                          cal.set(Calendar.MILLISECOND, 0);
+                      } catch (Exception e) {
+                          cal.set(Calendar.HOUR_OF_DAY, 20);
+                          cal.set(Calendar.MINUTE, 30);
+                      }
+                      if (cal.getTimeInMillis() <= now + 30000) cal.add(Calendar.DAY_OF_YEAR, 1);
+                      Intent ei = new Intent(ctx, Track85AlarmReceiver.class);
+                      ei.setAction(ACTION_EVENING);
+                      PendingIntent epi = PendingIntent.getBroadcast(ctx, 4001, ei, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      safeSchedule(am, cal.getTimeInMillis(), epi);
+                      newIds.add("4001");
+                  }
+
+                  // 2. 10-min pre-class reminders (today + tomorrow)
+                  if (notif.optBoolean("preClassEnabled", false)) {
+                      int mins = notif.optInt("preClassMinutes", 10);
+                      int seq = 5001;
+                      for (int d = 0; d <= 1; d++) {
+                          Calendar dayCal = Calendar.getInstance();
+                          dayCal.add(Calendar.DAY_OF_YEAR, d);
+                          String iso = Track85Helper.formatDateISO(dayCal);
+                          List<JSONObject> classes = Track85Helper.getClassesForDate(data, iso);
+                          for (JSONObject slot : classes) {
+                              if (seq >= 5900) break;
+                              String[] sp = slot.optString("startTime", "").split(":");
+                              if (sp.length < 2) continue;
+                              try {
+                                  Calendar trig = (Calendar) dayCal.clone();
+                                  trig.set(Calendar.HOUR_OF_DAY, Integer.parseInt(sp[0]));
+                                  trig.set(Calendar.MINUTE, Integer.parseInt(sp[1]));
+                                  trig.set(Calendar.SECOND, 0);
+                                  trig.add(Calendar.MINUTE, -mins);
+                                  if (trig.getTimeInMillis() <= now + 15000) continue;
+                                  JSONObject sub = Track85Helper.findSubject(data, slot.optString("subjectId"));
+                                  String sName = sub != null ? sub.optString("name", "Class") : "Class";
+                                  String room = slot.optString("room", "");
+                                  Intent ci = new Intent(ctx, Track85AlarmReceiver.class);
+                                  ci.setAction(ACTION_PRECLASS);
+                                  ci.putExtra("nid", seq);
+                                  ci.putExtra("title", sName + " in " + mins + " min");
+                                  ci.putExtra("body", room.isEmpty() ? Track85Helper.formatTime12h(slot.optString("startTime")) : "Room: " + room + " • " + Track85Helper.formatTime12h(slot.optString("startTime")));
+                                  PendingIntent cpi = PendingIntent.getBroadcast(ctx, seq, ci, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                                  safeSchedule(am, trig.getTimeInMillis(), cpi);
+                                  newIds.add(String.valueOf(seq));
+                                  seq++;
+                              } catch (Exception ignored) {}
+                          }
+                      }
+                  }
+
+                  // 3. Task & Exam alerts (1 day before & 2 hours before due time)
+                  if (notif.optBoolean("taskAlertsEnabled", true)) {
+                      JSONArray tasks = data.optJSONArray("tasks");
+                      int seq = 6001;
+                      if (tasks != null) {
+                          for (int i = 0; i < tasks.length() && seq < 6900; i++) {
+                              JSONObject t = tasks.optJSONObject(i);
+                              if (t == null || t.optBoolean("completed", false)) continue;
+                              String due = t.optString("dueDate", "");
+                              if (due.isEmpty()) continue;
+                              Calendar base = Track85Helper.parseDateISO(due);
+                              String dt = t.optString("dueTime", "23:59");
+                              if (dt.isEmpty()) dt = "23:59";
+                              try {
+                                  String[] dp = dt.split(":");
+                                  base.set(Calendar.HOUR_OF_DAY, Integer.parseInt(dp[0]));
+                                  base.set(Calendar.MINUTE, Integer.parseInt(dp[1]));
+                              } catch (Exception ignored) {
+                                  base.set(Calendar.HOUR_OF_DAY, 9);
+                                  base.set(Calendar.MINUTE, 0);
+                              }
+                              long[] offsets = new long[]{86400000L, 7200000L};
+                              String[] labels = new String[]{"Due tomorrow: ", "Due in 2 hrs: "};
+                              for (int k = 0; k < offsets.length; k++) {
+                                  long trig = base.getTimeInMillis() - offsets[k];
+                                  if (trig <= now + 30000 || trig > now + 14L * 86400000L) continue;
+                                  Intent ti = new Intent(ctx, Track85AlarmReceiver.class);
+                                  ti.setAction(ACTION_TASK);
+                                  ti.putExtra("nid", seq);
+                                  ti.putExtra("title", t.optString("category", "Task") + " Reminder");
+                                  ti.putExtra("body", labels[k] + t.optString("title", "Item"));
+                                  PendingIntent tpi = PendingIntent.getBroadcast(ctx, seq, ti, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                                  safeSchedule(am, trig, tpi);
+                                  newIds.add(String.valueOf(seq));
+                                  seq++;
+                              }
+                          }
+                      }
+                  }
+
+                  Track85Helper.prefs(ctx).edit().putStringSet(Track85Helper.KEY_ALARM_IDS, newIds).apply();
+              }
+          }
+          '''.replace("\n          ", "\n").lstrip(), encoding="utf-8")
+
+          # --- Java: Track85Bridge.java ---
+          (java_dir / "Track85Bridge.java").write_text(r'''package com.iiitk.track85;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.webkit.JavascriptInterface;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import androidx.core.content.FileProvider;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.nio.charset.StandardCharsets;
+
+          public class Track85Bridge {
+              private final Activity activity;
+
+              public Track85Bridge(Activity activity) {
+                  this.activity = activity;
+              }
+
+              @JavascriptInterface
+              public boolean isNativeApp() {
+                  return true;
+              }
+
+              @JavascriptInterface
+              public void syncAppState(String jsonState) {
+                  if (jsonState == null) return;
+                  Track85Helper.prefs(activity).edit().putString(Track85Helper.KEY_STATE, jsonState).apply();
+                  TimetableWidgetProvider.updateAllWidgets(activity);
+                  Track85AlarmReceiver.scheduleAllAlarms(activity);
+              }
+
+              @JavascriptInterface
+              public boolean hasNotificationPermission() {
+                  if (Build.VERSION.SDK_INT < 33) return true;
+                  return ContextCompat.checkSelfPermission(activity, "android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+              }
+
+              @JavascriptInterface
+              public void requestNotificationPermission() {
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      activity.runOnUiThread(new Runnable() {
+                          @Override
+                          public void run() {
+                              ActivityCompat.requestPermissions(activity, new String[]{"android.permission.POST_NOTIFICATIONS"}, 1001);
+                          }
+                      });
+                  }
+              }
+
+              @JavascriptInterface
+              public void sendTestNotification() {
+                  Track85AlarmReceiver.sendTestNotification(activity);
+              }
+
+              @JavascriptInterface
+              public void shareJsonFile(final String filename, final String jsonContent) {
+                  activity.runOnUiThread(new Runnable() {
+                      @Override
+                      public void run() {
+                          try {
+                              String safeName = (filename != null && !filename.isEmpty())
+                                  ? filename.replaceAll("[^a-zA-Z0-9._-]", "_")
+                                  : "track85-backup.json";
+                              File dir = new File(activity.getCacheDir(), "backups");
+                              if (!dir.exists()) dir.mkdirs();
+                              File out = new File(dir, safeName);
+                              FileOutputStream fos = new FileOutputStream(out);
+                              fos.write((jsonContent != null ? jsonContent : "{}").getBytes(StandardCharsets.UTF_8));
+                              fos.close();
+
+                              Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".track85fileprovider", out);
+                              Intent share = new Intent(Intent.ACTION_SEND);
+                              share.setType("application/json");
+                              share.putExtra(Intent.EXTRA_STREAM, uri);
+                              share.putExtra(Intent.EXTRA_SUBJECT, "IIITK Track 85 Backup");
+                              share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                              Intent chooser = Intent.createChooser(share, "Save or Share Track 85 Backup");
+                              chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              activity.startActivity(chooser);
+                          } catch (Exception ignored) {}
+                      }
+                  });
+              }
+          }
+          '''.replace("\n          ", "\n").lstrip(), encoding="utf-8")
+
+          # --- Java: MainActivity.java ---
+          (java_dir / "MainActivity.java").write_text(r'''package com.iiitk.track85;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  Track85AlarmReceiver.ensureChannel(this);
+                  try {
+                      if (getBridge() != null && getBridge().getWebView() != null) {
+                          getBridge().getWebView().addJavascriptInterface(new Track85Bridge(this), "Track85Native");
+                      }
+                  } catch (Exception ignored) {}
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  TimetableWidgetProvider.updateAllWidgets(this);
+              }
+          }
+          '''.replace("\n          ", "\n").lstrip(), encoding="utf-8")
+
+          # --- Patch AndroidManifest.xml ---
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest_path.read_text(encoding="utf-8")
+
           if "android:screenOrientation" not in text:
-              text = re.sub(
-                  r"(<activity\b)",
-                  r'\1\n            android:screenOrientation="portrait"',
-                  text,
-                  count=1,
+              text = re.sub(r"(<activity\b)", r'\1\n            android:screenOrientation="portrait"', text, count=1)
+
+          perms = [
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.WAKE_LOCK",
+          ]
+          perm_block = ""
+          for p in perms:
+              if p not in text:
+                  perm_block += f'    <uses-permission android:name="{p}" />\n'
+          if perm_block:
+              text = text.replace("</manifest>", perm_block + "</manifest>")
+
+          components = ""
+          if "track85fileprovider" not in text:
+              components += (
+                  '\n        <provider\n'
+                  '            android:name="androidx.core.content.FileProvider"\n'
+                  '            android:authorities="${applicationId}.track85fileprovider"\n'
+                  '            android:exported="false"\n'
+                  '            android:grantUriPermissions="true">\n'
+                  '            <meta-data\n'
+                  '                android:name="android.support.FILE_PROVIDER_PATHS"\n'
+                  '                android:resource="@xml/track85_file_paths" />\n'
+                  '        </provider>\n'
               )
-              manifest.write_text(text, encoding="utf-8")
+          if "TimetableWidgetProvider" not in text:
+              components += (
+                  '\n        <receiver\n'
+                  '            android:name=".TimetableWidgetProvider"\n'
+                  '            android:exported="true"\n'
+                  '            android:label="Track 85 Timetable">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+                  '                <action android:name="com.iiitk.track85.WIDGET_PREV" />\n'
+                  '                <action android:name="com.iiitk.track85.WIDGET_NEXT" />\n'
+                  '                <action android:name="com.iiitk.track85.WIDGET_TODAY" />\n'
+                  '                <action android:name="com.iiitk.track85.WIDGET_REFRESH" />\n'
+                  '            </intent-filter>\n'
+                  '            <meta-data\n'
+                  '                android:name="android.appwidget.provider"\n'
+                  '                android:resource="@xml/timetable_widget_info" />\n'
+                  '        </receiver>\n'
+                  '        <service\n'
+                  '            android:name=".TimetableWidgetService"\n'
+                  '            android:exported="false"\n'
+                  '            android:permission="android.permission.BIND_REMOTEVIEWS" />\n'
+              )
+          if "Track85AlarmReceiver" not in text:
+              components += (
+                  '\n        <receiver\n'
+                  '            android:name=".Track85AlarmReceiver"\n'
+                  '            android:exported="false">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.BOOT_COMPLETED" />\n'
+                  '            </intent-filter>\n'
+                  '        </receiver>\n'
+              )
+          if components:
+              text = text.replace("</application>", components + "    </application>")
+
+          manifest_path.write_text(text, encoding="utf-8")
           PY
 
-      # 8. Generate Android adaptive icons, legacy icons, and splash screens from icon.png
+      # 6. Apply custom app icon & splash screen from icon.png
       - name: Apply custom app icon and splash screen
         run: |
           if ! python3 -c "import PIL" 2>/dev/null; then
@@ -125,7 +1317,6 @@ jobs:
           from pathlib import Path
           from PIL import Image, ImageDraw
 
-          # Find icon.png (or jpg/jpeg/webp) in repository root
           valid_names = {"icon.png", "icon.jpg", "icon.jpeg", "icon.webp"}
           icon_path = next(
               (p for p in sorted(Path(".").iterdir()) if p.is_file() and p.name.lower() in valid_names),
@@ -135,14 +1326,12 @@ jobs:
               print("No icon file found; keeping default Capacitor icon.")
               raise SystemExit(0)
 
-          # Center-crop icon to a clean square
           resample = Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS
           raw = Image.open(icon_path).convert("RGBA")
           w, h = raw.size
           side = min(w, h)
           cropped = raw.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
 
-          # Detect background color from the four corners for seamless adaptive icon & splash matching
           corners = [
               cropped.getpixel((2, 2)),
               cropped.getpixel((side - 3, 2)),
@@ -153,12 +1342,10 @@ jobs:
           bg_rgb = tuple(sum(ch) // len(opaque) for ch in zip(*opaque)) if opaque else (20, 20, 20)
           bg_hex = "#{:02x}{:02x}{:02x}".format(*bg_rgb)
 
-          # Flatten icon over the matched solid background
           base = Image.new("RGBA", (side, side), bg_rgb + (255,))
           base.alpha_composite(cropped)
           res_dir = Path("android/app/src/main/res")
 
-          # Remove default Capacitor vector/webp launcher icons to avoid duplicate resource conflicts
           for pattern in [
               "drawable*/ic_launcher_foreground.xml",
               "drawable*/ic_launcher_background.xml",
@@ -167,7 +1354,6 @@ jobs:
               for old_file in res_dir.glob(pattern):
                   old_file.unlink()
 
-          # Write matching adaptive icon background color resource
           values_dir = res_dir / "values"
           values_dir.mkdir(parents=True, exist_ok=True)
           (values_dir / "ic_launcher_background.xml").write_text(
@@ -175,7 +1361,6 @@ jobs:
               encoding="utf-8",
           )
 
-          # Configure Android 8+ adaptive icon XML definitions
           anydpi_dir = res_dir / "mipmap-anydpi-v26"
           anydpi_dir.mkdir(parents=True, exist_ok=True)
           adaptive_xml = (
@@ -188,7 +1373,6 @@ jobs:
           (anydpi_dir / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
           (anydpi_dir / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
 
-          # Generate legacy, round, and adaptive foreground PNGs across all density buckets
           densities = {
               "mipmap-mdpi": (48, 108),
               "mipmap-hdpi": (72, 162),
@@ -218,7 +1402,6 @@ jobs:
               fg_canvas.paste(inner_img, ((fg_px - inner_px) // 2, (fg_px - inner_px) // 2))
               fg_canvas.save(out_dir / "ic_launcher_foreground.png", "PNG")
 
-          # Generate matching dark/rocket splash screens
           for splash_path in res_dir.glob("drawable*/splash.png"):
               with Image.open(splash_path) as existing:
                   sw, sh = existing.size
@@ -229,15 +1412,38 @@ jobs:
               splash.save(splash_path, "PNG")
           PY
 
-      # 9. Compile the debug APK using Gradle
+      # 7. Compile APK (Release-signed if KEYSTORE secrets exist; Debug fallback otherwise)
       - name: Build APK with Gradle
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../Track-85.apk
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Signing release APK using persistent GitHub Secret keystore..."
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/track85-release.jks
+            ./gradlew assembleRelease --no-daemon
+            ANDROID_SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+            BT_DIR="$(ls -d "$ANDROID_SDK"/build-tools/* | sort -V | tail -n 1)"
+            "$BT_DIR/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk /tmp/track85-aligned.apk
+            "$BT_DIR/apksigner" sign \
+              --ks /tmp/track85-release.jks \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass "env:KEYSTORE_PASSWORD" \
+              --key-pass "env:KEY_PASSWORD" \
+              --out ../Track-85.apk \
+              /tmp/track85-aligned.apk
+            rm -f /tmp/track85-release.jks /tmp/track85-aligned.apk
+          else
+            echo "No signing secrets found — building standard debug APK."
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../Track-85.apk
+          fi
 
-      # 10. Upload the compiled APK so you can download it directly from the Actions tab
+      # 8. Upload Track-85.apk artifact
       - name: Upload Track-85.apk
         uses: actions/upload-artifact@v4
         with:
